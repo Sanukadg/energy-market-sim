@@ -1,0 +1,10 @@
+spring:
+  jpa:
+    show-sql: true
+
+app:
+  enable-time-override: true
+
+logging:
+  level:
+    com.energymarket: DEBUG

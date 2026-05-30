@@ -1,0 +1,65 @@
+package com.energymarket.controller;
+
+import com.energymarket.dto.request.UpdateOwnPlantRequest;
+import com.energymarket.dto.request.UpdatePlantRequest;
+import com.energymarket.dto.response.PlantResponse;
+import com.energymarket.exception.ResourceNotFoundException;
+import com.energymarket.security.UserPrincipal;
+import com.energymarket.service.PlantService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/plants")
+@RequiredArgsConstructor
+public class PlantController {
+
+    private final PlantService plantService;
+
+    @GetMapping
+    public List<PlantResponse> list() {
+        return plantService.listActive();
+    }
+
+    @GetMapping("/{id}")
+    public PlantResponse get(@PathVariable UUID id) {
+        return plantService.get(id);
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("hasRole('PLANT_OPERATOR')")
+    public PlantResponse updateOwn(@Valid @RequestBody UpdateOwnPlantRequest request,
+                                   @AuthenticationPrincipal UserPrincipal principal) {
+        if (principal.plantId() == null) {
+            throw new ResourceNotFoundException("No plant assigned to user");
+        }
+        return plantService.updateOwn(principal.plantId(), request);
+    }
+
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('PLANT_OPERATOR')")
+    public PlantResponse getOwn(@AuthenticationPrincipal UserPrincipal principal) {
+        if (principal.plantId() == null) {
+            throw new ResourceNotFoundException("No plant assigned to user");
+        }
+        return plantService.get(principal.plantId());
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('NSO_ADMIN')")
+    public PlantResponse update(@PathVariable UUID id, @Valid @RequestBody UpdatePlantRequest request) {
+        return plantService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('NSO_ADMIN')")
+    public void deactivate(@PathVariable UUID id) {
+        plantService.deactivate(id);
+    }
+}

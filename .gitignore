@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+
+# Backend
+backend/target/
+backend/.idea/
+
+# IDE
+.vscode/
+.cursor/
+
+# OS
+.DS_Store
