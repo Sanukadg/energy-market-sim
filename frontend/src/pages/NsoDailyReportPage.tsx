@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
 import {
-  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip,
+  ComposedChart, Bar, Line, LineChart, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer,
 } from 'recharts';
 import { clearingApi, plantApi } from '../services/api';
@@ -198,6 +198,38 @@ export default function NsoDailyReportPage() {
                     name="MCP"
                   />
                 </ComposedChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Per-plant line chart */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Plant-wise Dispatch — Per Period</CardTitle>
+              <CardDescription className="text-xs">
+                One line per plant showing dispatched MW across all periods.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="period" tick={{ fontSize: 11 }} label={{ value: 'Period', position: 'insideBottomRight', offset: -4, fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} label={{ value: 'MW', angle: -90, position: 'insideLeft', fontSize: 11 }} />
+                  <Tooltip formatter={(value, name) => [`${value} MW`, name]} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  {allPlantNames.map(name => (
+                    <Line
+                      key={name}
+                      type="monotone"
+                      dataKey={name}
+                      stroke={colorMap[name]}
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 4 }}
+                    />
+                  ))}
+                </LineChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
