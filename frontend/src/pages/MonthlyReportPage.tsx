@@ -47,13 +47,11 @@ export default function MonthlyReportPage() {
   const totals = report?.totals;
   const totalRevenue = totals?.dailyPrice2;
   const totalProfit = totals?.dailyProfit2;
-  const totalEnergyCost = (totalRevenue != null && totalProfit != null) ? totalRevenue - totalProfit : null;
   const totalProfitPct = profitPct(totalProfit, totalRevenue);
 
   const chartData = report?.rows.map(r => ({
     label: r.label,
     Profit: r.dailyProfit2 ?? 0,
-    Revenue: r.dailyPrice2 ?? 0,
   })) ?? [];
 
   return (
@@ -133,20 +131,16 @@ export default function MonthlyReportPage() {
               </Card>
               <Card>
                 <CardHeader className="pb-1">
-                  <CardDescription className="text-xs">Energy Cost</CardDescription>
-                  <CardTitle className="text-xl text-orange-700">Rs {fmt(totalEnergyCost)}</CardTitle>
+                  <CardDescription className="text-xs">Absolute Profit</CardDescription>
+                  <CardTitle className="text-xl text-green-700">Rs {fmt(totalProfit)}</CardTitle>
                 </CardHeader>
               </Card>
               <Card className={totalProfitPct ? 'border-green-200 bg-green-50' : ''}>
                 <CardHeader className="pb-1">
-                  <CardDescription className="text-xs">Profit &amp; Margin</CardDescription>
-                  <CardTitle className="text-xl text-green-700 flex items-center gap-1.5">
-                    Rs {fmt(totalProfit)}
-                    {totalProfitPct && (
-                      <span className="text-sm font-medium bg-green-100 text-green-700 px-1.5 py-0.5 rounded flex items-center gap-1">
-                        {totalProfitPct}% <TrendingUp className="size-3" />
-                      </span>
-                    )}
+                  <CardDescription className="text-xs">Profit Margin</CardDescription>
+                  <CardTitle className="text-xl text-green-700 flex items-center gap-1">
+                    {totalProfitPct ? `${totalProfitPct}%` : '—'}
+                    {totalProfitPct && <TrendingUp className="size-4" />}
                   </CardTitle>
                 </CardHeader>
               </Card>
@@ -157,7 +151,7 @@ export default function MonthlyReportPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">
-                {role === 'NSO_ADMIN' ? 'Plant Profits' : 'Daily Profit'}
+                {role === 'NSO_ADMIN' ? 'Plant Profits' : 'Daily Absolute Profit'}
               </CardTitle>
             </CardHeader>
             <CardContent className="h-56">
@@ -166,7 +160,7 @@ export default function MonthlyReportPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis dataKey="label" tick={{ fontSize: 10 }} />
                   <YAxis tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`} tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v) => [`Rs ${fmt(typeof v === 'number' ? v : 0)}`, '']} />
+                  <Tooltip formatter={(v) => [`Rs ${fmt(typeof v === 'number' ? v : 0)}`, 'Profit']} />
                   <Bar dataKey="Profit" fill="#16a34a" radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -177,9 +171,6 @@ export default function MonthlyReportPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">{role === 'NSO_ADMIN' ? 'Per-Plant Summary' : 'Daily Breakdown'}</CardTitle>
-              <CardDescription className="text-xs">
-                Revenue (MCP) − Energy Cost = Profit
-              </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
@@ -187,23 +178,20 @@ export default function MonthlyReportPage() {
                   <TableRow>
                     <TableHead>{role === 'NSO_ADMIN' ? 'Plant' : 'Date'}</TableHead>
                     <TableHead className="text-right">MWh</TableHead>
-                    <TableHead className="text-right">Revenue</TableHead>
-                    <TableHead className="text-right text-orange-700">Energy Cost</TableHead>
-                    <TableHead className="text-right text-green-700">Profit</TableHead>
+                    <TableHead className="text-right">Revenue (MCP)</TableHead>
+                    <TableHead className="text-right text-green-700">Absolute Profit</TableHead>
                     <TableHead className="text-right">Margin %</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {report.rows.map(r => {
-                    const energyCost = (r.dailyPrice2 != null && r.dailyProfit2 != null) ? r.dailyPrice2 - r.dailyProfit2 : null;
                     const pct = profitPct(r.dailyProfit2, r.dailyPrice2);
                     return (
                       <TableRow key={r.label}>
                         <TableCell className="font-medium">{r.label}</TableCell>
                         <TableCell className="text-right">{fmt(r.acceptedMWh)}</TableCell>
                         <TableCell className="text-right">Rs {fmt(r.dailyPrice2)}</TableCell>
-                        <TableCell className="text-right text-orange-700">Rs {fmt(energyCost)}</TableCell>
-                        <TableCell className="text-right font-medium text-green-700">Rs {fmt(r.dailyProfit2)}</TableCell>
+                        <TableCell className="text-right font-semibold text-green-700">Rs {fmt(r.dailyProfit2)}</TableCell>
                         <TableCell className="text-right">
                           {pct ? <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">{pct}%</Badge> : '—'}
                         </TableCell>
@@ -215,24 +203,25 @@ export default function MonthlyReportPage() {
 
               <Separator className="my-3" />
 
-              <div className="flex flex-wrap items-center gap-2 text-sm px-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Revenue</span>
-                  <span className="font-semibold">Rs {fmt(totalRevenue)}</span>
+              <div className="flex flex-wrap gap-6 text-sm px-1">
+                <div>
+                  <span className="text-muted-foreground">Total MWh</span>
+                  <p className="font-semibold">{fmt(totals?.acceptedMWh)}</p>
                 </div>
-                <span className="text-muted-foreground">−</span>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Energy Cost</span>
-                  <span className="font-semibold text-orange-700">Rs {fmt(totalEnergyCost)}</span>
+                <div>
+                  <span className="text-muted-foreground">Total Revenue</span>
+                  <p className="font-semibold">Rs {fmt(totalRevenue)}</p>
                 </div>
-                <span className="text-muted-foreground">=</span>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Profit</span>
-                  <span className="font-semibold text-green-700">Rs {fmt(totalProfit)}</span>
-                  {totalProfitPct && role !== 'NSO_ADMIN' && (
-                    <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">{totalProfitPct}%</Badge>
-                  )}
+                <div>
+                  <span className="text-muted-foreground">Total Absolute Profit</span>
+                  <p className="font-semibold text-green-700">Rs {fmt(totalProfit)}</p>
                 </div>
+                {totalProfitPct && role !== 'NSO_ADMIN' && (
+                  <div>
+                    <span className="text-muted-foreground">Overall Margin</span>
+                    <p className="font-semibold text-green-700">{totalProfitPct}%</p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
