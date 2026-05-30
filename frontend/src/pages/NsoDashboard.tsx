@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowRight, CheckCircle2, Circle, Clock, FileText, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Circle, Clock, FileText, BarChart2, Users } from 'lucide-react';
 
 function StatusBadge({ status }: { status: string }) {
   if (status === 'PUBLISHED') return <Badge className="bg-green-100 text-green-800 border-green-200">Published</Badge>;
@@ -155,7 +155,7 @@ export default function NsoDashboard() {
       </Card>
 
       {/* Secondary actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="hover:border-slate-300 cursor-pointer transition-colors" onClick={() => navigate('/nso/users')}>
           <CardHeader className="py-4">
             <div className="flex items-center gap-3">
@@ -163,6 +163,17 @@ export default function NsoDashboard() {
               <div>
                 <CardTitle className="text-sm">Plants &amp; Users</CardTitle>
                 <CardDescription className="text-xs">Register plants and operator accounts</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+        </Card>
+        <Card className="hover:border-slate-300 cursor-pointer transition-colors" onClick={() => navigate('/nso/reports/daily')}>
+          <CardHeader className="py-4">
+            <div className="flex items-center gap-3">
+              <BarChart2 className="size-5 text-muted-foreground" />
+              <div>
+                <CardTitle className="text-sm">Daily Dispatch Report</CardTitle>
+                <CardDescription className="text-xs">Per-plant dispatch breakdown for any day</CardDescription>
               </div>
             </div>
           </CardHeader>

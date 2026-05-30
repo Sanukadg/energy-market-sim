@@ -46,7 +46,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <NavItem to="/nso/dashboard">Dashboard</NavItem>
                 <NavItem to="/nso/schedule/new">Publish Schedule</NavItem>
                 <NavItem to="/nso/users">Plants & Users</NavItem>
-                <NavItem to="/nso/reports/monthly">Reports</NavItem>
+                <NavItem to="/nso/reports/daily">Daily Report</NavItem>
+                <NavItem to="/nso/reports/monthly">Monthly Report</NavItem>
               </>
             )}
             {role === 'PLANT_OPERATOR' && (

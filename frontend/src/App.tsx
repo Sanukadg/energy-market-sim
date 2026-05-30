@@ -16,6 +16,7 @@ import AiChatPage from './pages/AiChatPage';
 import UserManagementPage from './pages/UserManagementPage';
 import PlantSettingsPage from './pages/PlantSettingsPage';
 import SimulationDashboardPage from './pages/SimulationDashboardPage';
+import NsoDailyReportPage from './pages/NsoDailyReportPage';
 
 function AppRoutes() {
   const hydrate = useAuthStore((s) => s.hydrate);
@@ -34,6 +35,7 @@ function AppRoutes() {
         <Route path="/nso/schedule/new" element={<PublishSchedulePage />} />
         <Route path="/nso/bids/:date" element={<ViewAllBidsPage />} />
         <Route path="/nso/clearing/:date" element={<RunClearingPage />} />
+        <Route path="/nso/reports/daily" element={<NsoDailyReportPage />} />
         <Route path="/nso/reports/monthly" element={<MonthlyReportPage />} />
       </Route>
 
