@@ -44,7 +44,7 @@ export const scheduleApi = {
     api.post<Schedule>('/schedules', data).then(r => r.data),
   get: (date: string, marketType: MarketType = 'ENERGY') =>
     api.get<Schedule>(`/schedules/${date}`, { params: { marketType } }).then(r => r.data),
-  list: () => api.get<{ content: Schedule[] }>('/schedules').then(r => r.data.content ?? r.data),
+  list: (page = 0, size = 5) => api.get<import('../types').PaginatedResponse<Schedule>>('/schedules', { params: { page, size, sort: 'scheduleDate,desc' } }).then(r => r.data),
   publish: (date: string, marketType: MarketType = 'ENERGY') =>
     api.patch<Schedule>(`/schedules/${date}/publish`, null, { params: { marketType } }).then(r => r.data),
 };

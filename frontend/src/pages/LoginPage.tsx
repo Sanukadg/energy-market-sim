@@ -17,7 +17,7 @@ export default function LoginPage() {
     try {
       await login(username, password);
       const role = localStorage.getItem('role');
-      navigate(role === 'NSO_ADMIN' ? '/simulation' : '/plant/dashboard');
+      navigate(role === 'NSO_ADMIN' ? '/nso/dashboard' : '/plant/dashboard');
     } catch {
       setError('Invalid credentials');
     } finally {

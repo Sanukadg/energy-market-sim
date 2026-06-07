@@ -64,23 +64,64 @@ public class ClearingEngineService {
 
         List<BidCandidate> candidates = collectCandidates(date, period, marketType);
 
-        candidates.sort(Comparator
-                .comparing(BidCandidate::rate)
-                .thenComparing(BidCandidate::plantId));
+        // Group and sort candidates by rate
+        Map<BigDecimal, List<BidCandidate>> byRate = candidates.stream()
+                .collect(Collectors.groupingBy(BidCandidate::rate));
+        List<BigDecimal> sortedRates = new ArrayList<>(byRate.keySet());
+        Collections.sort(sortedRates);
 
         BigDecimal remaining = marketCapacity;
         BigDecimal mcp = BigDecimal.ZERO;
         Map<UUID, Allocation> allocations = new HashMap<>();
 
-        for (BidCandidate candidate : candidates) {
+        for (BigDecimal rate : sortedRates) {
             if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
                 break;
             }
-            BigDecimal allocate = candidate.capacity().min(remaining);
-            if (allocate.compareTo(BigDecimal.ZERO) > 0) {
-                allocations.put(candidate.plantId(), new Allocation(allocate, candidate.rate()));
-                mcp = candidate.rate();
-                remaining = remaining.subtract(allocate);
+
+            List<BidCandidate> group = byRate.get(rate);
+            BigDecimal totalGroupCapacity = group.stream()
+                    .map(BidCandidate::capacity)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            if (remaining.compareTo(totalGroupCapacity) >= 0) {
+                // Fully allocate
+                for (BidCandidate candidate : group) {
+                    if (candidate.capacity().compareTo(BigDecimal.ZERO) > 0) {
+                        allocations.put(candidate.plantId(), new Allocation(candidate.capacity(), rate));
+                        mcp = rate;
+                        remaining = remaining.subtract(candidate.capacity());
+                    }
+                }
+            } else {
+                // Partially allocate
+                mcp = rate;
+                // Sort from largest capacity to smallest
+                group.sort((c1, c2) -> c2.capacity().compareTo(c1.capacity()));
+
+                BigDecimal groupRemaining = remaining;
+                BigDecimal originalRemaining = remaining; // To calculate proportional allocation correctly
+
+                for (int i = 0; i < group.size(); i++) {
+                    BidCandidate candidate = group.get(i);
+                    if (i < group.size() - 1) {
+                        BigDecimal prop = candidate.capacity().multiply(originalRemaining)
+                                .divide(totalGroupCapacity, 4, java.math.RoundingMode.HALF_UP);
+                        BigDecimal rounded = new BigDecimal(Math.ceil(prop.doubleValue() / 10.0) * 10);
+                        BigDecimal allocate = rounded.min(groupRemaining);
+                        if (allocate.compareTo(BigDecimal.ZERO) > 0) {
+                            allocations.put(candidate.plantId(), new Allocation(allocate, rate));
+                            groupRemaining = groupRemaining.subtract(allocate);
+                        }
+                    } else {
+                        // Smallest plant gets the remainder
+                        if (groupRemaining.compareTo(BigDecimal.ZERO) > 0) {
+                            allocations.put(candidate.plantId(), new Allocation(groupRemaining, rate));
+                            groupRemaining = BigDecimal.ZERO;
+                        }
+                    }
+                }
+                remaining = BigDecimal.ZERO;
             }
         }
 

@@ -23,6 +23,9 @@ public class RegisterPlantRequest {
     @NotNull
     @DecimalMin("0.0001")
     private BigDecimal avgEnergyCostPerKwh;
+    @NotNull
+    @DecimalMin("0")
+    private BigDecimal generationCapacityCostPerDay;
     @NotBlank
     private String operatorUsername;
     @NotBlank

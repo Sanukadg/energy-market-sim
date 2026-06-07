@@ -69,6 +69,7 @@ public class UserService {
                 .fuelType(request.getFuelType())
                 .totalCapacityMW(request.getTotalCapacityMW())
                 .committedCapacityMW(request.getCommittedCapacityMW())
+                .generationCapacityCostPerDay(request.getGenerationCapacityCostPerDay())
                 .avgEnergyCostPerKwh(request.getAvgEnergyCostPerKwh())
                 .registeredBy(admin)
                 .active(true)

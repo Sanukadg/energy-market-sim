@@ -42,7 +42,8 @@ export default function DailyReportPage() {
 
   const totalRevenue = totals?.price2;
   const totalProfit = totals?.profit2;
-  const totalProfitPct = profitPct(totalProfit, totalRevenue);
+  const genCost = report?.generationCapacityCostPerDay ?? 0;
+  const netIncome = (totalProfit ?? 0) + genCost;
   const totalMWh = rows.reduce((s, r) => s + (r.acceptedCapacityMW ?? 0), 0);
 
   return (
@@ -82,12 +83,18 @@ export default function DailyReportPage() {
                 <CardTitle className="text-xl text-green-700">Rs {fmt(totalProfit)}</CardTitle>
               </CardHeader>
             </Card>
-            <Card className={totalProfitPct ? 'border-green-200 bg-green-50' : ''}>
+            <Card>
               <CardHeader className="pb-1">
-                <CardDescription className="text-xs">Profit Margin</CardDescription>
+                <CardDescription className="text-xs">Capacity Payment (Fixed)</CardDescription>
+                <CardTitle className="text-xl">Rs {fmt(genCost)}</CardTitle>
+              </CardHeader>
+            </Card>
+            <Card className="border-green-300 bg-green-50">
+              <CardHeader className="pb-1">
+                <CardDescription className="text-xs text-green-800">Net Daily Income</CardDescription>
                 <CardTitle className="text-xl text-green-700 flex items-center gap-1">
-                  {totalProfitPct ? `${totalProfitPct}%` : '—'}
-                  {totalProfitPct && <TrendingUp className="size-4" />}
+                  Rs {fmt(netIncome)}
+                  <TrendingUp className="size-4" />
                 </CardTitle>
               </CardHeader>
             </Card>
@@ -161,15 +168,13 @@ export default function DailyReportPage() {
                   <p className="font-semibold">Rs {fmt(totalRevenue)}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Total Absolute Profit</span>
-                  <p className="font-semibold text-green-700">Rs {fmt(totalProfit)}</p>
+                  <span className="text-muted-foreground">Capacity Payment (Rs/Day)</span>
+                  <p className="font-semibold">Rs {fmt(genCost)}</p>
                 </div>
-                {totalProfitPct && (
-                  <div>
-                    <span className="text-muted-foreground">Overall Margin</span>
-                    <p className="font-semibold text-green-700">{totalProfitPct}%</p>
-                  </div>
-                )}
+                <div>
+                  <span className="text-muted-foreground">Net Income</span>
+                  <p className="font-semibold text-green-700">Rs {fmt(netIncome)}</p>
+                </div>
               </div>
             </CardContent>
           </Card>

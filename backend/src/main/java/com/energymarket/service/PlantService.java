@@ -54,6 +54,9 @@ public class PlantService {
         if (request.getCommittedCapacityMW() != null) {
             plant.setCommittedCapacityMW(request.getCommittedCapacityMW());
         }
+        if (request.getGenerationCapacityCostPerDay() != null) {
+            plant.setGenerationCapacityCostPerDay(request.getGenerationCapacityCostPerDay());
+        }
         if (request.getAvgEnergyCostPerKwh() != null) {
             plant.setAvgEnergyCostPerKwh(request.getAvgEnergyCostPerKwh());
         }
@@ -83,6 +86,7 @@ public class PlantService {
                 .totalCapacityMW(plant.getTotalCapacityMW())
                 .committedCapacityMW(plant.getCommittedCapacityMW())
                 .nonCommittedCapacityMW(plant.getNonCommittedCapacityMW())
+                .generationCapacityCostPerDay(plant.getGenerationCapacityCostPerDay())
                 .avgEnergyCostPerKwh(plant.getAvgEnergyCostPerKwh())
                 .avgBidRatePerKwh(plant.getAvgBidRatePerKwh())
                 .active(plant.isActive())

@@ -25,6 +25,7 @@ public class SubmitBidRequest {
     public static class HourlyBidSlotRequest {
         @Min(1) @Max(24)
         private int period;
+        @com.fasterxml.jackson.annotation.JsonProperty("isBidding")
         private boolean isBidding = true;
         private BidReasonCode reasonCode;
         private BigDecimal bidCapacityMW;

@@ -37,6 +37,7 @@ export interface Plant {
   totalCapacityMW: number;
   committedCapacityMW: number;
   nonCommittedCapacityMW: number;
+  generationCapacityCostPerDay: number;
   avgEnergyCostPerKwh: number;
   avgBidRatePerKwh: number | null;
   active: boolean;
@@ -111,6 +112,7 @@ export interface DailyReportRow {
 export interface DailyReport {
   plantName: string;
   date: string;
+  generationCapacityCostPerDay: number;
   rows: DailyReportRow[];
   totals: DailyReportRow;
 }
@@ -214,4 +216,11 @@ export interface SimulationRun {
     avgBidRate: number;
     marketSharePct: number;
   }[];
+}
+
+export interface PaginatedResponse<T> {
+  content: T[];
+  totalPages: number;
+  number: number;
+  totalElements: number;
 }

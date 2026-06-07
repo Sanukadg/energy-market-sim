@@ -12,6 +12,7 @@ import java.util.List;
 public class DailyReportResponse {
     private String plantName;
     private LocalDate date;
+    private BigDecimal generationCapacityCostPerDay;
     private List<DailyReportRow> rows;
     private DailyReportRow totals;
 

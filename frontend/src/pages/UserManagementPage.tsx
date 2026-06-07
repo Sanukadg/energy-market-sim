@@ -22,7 +22,7 @@ export default function UserManagementPage() {
   const [assignForm, setAssignForm] = useState({ username: '', password: '', plantId: '' });
   const [registerForm, setRegisterForm] = useState({
     plantName: '', fuelType: 'DIESEL' as FuelType, totalCapacityMW: 300,
-    committedCapacityMW: 0, avgEnergyCostPerKwh: 35, operatorUsername: '', operatorPassword: '',
+    committedCapacityMW: 0, generationCapacityCostPerDay: 0, avgEnergyCostPerKwh: 35, operatorUsername: '', operatorPassword: '',
   });
 
   const load = () => {
@@ -52,7 +52,7 @@ export default function UserManagementPage() {
     try {
       await authApi.registerPlant(registerForm);
       setStatus({ ok: true, msg: `Plant "${registerForm.plantName}" registered` });
-      setRegisterForm({ plantName: '', fuelType: 'DIESEL', totalCapacityMW: 300, committedCapacityMW: 0, avgEnergyCostPerKwh: 35, operatorUsername: '', operatorPassword: '' });
+      setRegisterForm({ plantName: '', fuelType: 'DIESEL', totalCapacityMW: 300, committedCapacityMW: 0, generationCapacityCostPerDay: 0, avgEnergyCostPerKwh: 35, operatorUsername: '', operatorPassword: '' });
       load();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -108,6 +108,10 @@ export default function UserManagementPage() {
                 <div className="space-y-1.5">
                   <Label>Committed Capacity (MW)</Label>
                   <Input type="number" value={registerForm.committedCapacityMW} onChange={(e) => setRegisterForm({ ...registerForm, committedCapacityMW: +e.target.value })} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Generation Capacity Cost (Rs/Day)</Label>
+                  <Input type="number" value={registerForm.generationCapacityCostPerDay} onChange={(e) => setRegisterForm({ ...registerForm, generationCapacityCostPerDay: +e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Avg Energy Cost (Rs/kWh)</Label>

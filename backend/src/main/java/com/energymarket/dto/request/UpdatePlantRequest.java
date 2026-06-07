@@ -15,6 +15,8 @@ public class UpdatePlantRequest {
     private BigDecimal totalCapacityMW;
     @DecimalMin("0")
     private BigDecimal committedCapacityMW;
+    @DecimalMin("0")
+    private BigDecimal generationCapacityCostPerDay;
     @DecimalMin("0.0001")
     private BigDecimal avgEnergyCostPerKwh;
 }

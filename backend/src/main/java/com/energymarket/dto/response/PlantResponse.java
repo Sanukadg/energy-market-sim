@@ -17,6 +17,7 @@ public class PlantResponse {
     private BigDecimal totalCapacityMW;
     private BigDecimal committedCapacityMW;
     private BigDecimal nonCommittedCapacityMW;
+    private BigDecimal generationCapacityCostPerDay;
     private BigDecimal avgEnergyCostPerKwh;
     private BigDecimal avgBidRatePerKwh;
     private boolean active;

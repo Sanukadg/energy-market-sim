@@ -28,6 +28,7 @@ public class BidSubmissionResponse {
     @Builder
     public static class HourlyBidResponse {
         private int period;
+        @com.fasterxml.jackson.annotation.JsonProperty("isBidding")
         private boolean isBidding;
         private BidReasonCode reasonCode;
         private BigDecimal bidCapacityMW;

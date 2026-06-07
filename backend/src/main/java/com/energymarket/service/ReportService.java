@@ -45,6 +45,7 @@ public class ReportService {
         return DailyReportResponse.builder()
                 .plantName(plant.getName())
                 .date(date)
+                .generationCapacityCostPerDay(plant.getGenerationCapacityCostPerDay())
                 .rows(rows)
                 .totals(aggregateDaily(rows))
                 .build();

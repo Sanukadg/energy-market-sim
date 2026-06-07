@@ -39,6 +39,11 @@ public class PowerPlant {
     @Column(name = "approved_capacity_cost_per_hour", precision = 12, scale = 2)
     private BigDecimal approvedCapacityCostPerHour;
 
+    @Column(name = "generation_capacity_cost_per_day", precision = 12, scale = 2)
+    @ColumnDefault("0.00")
+    @Builder.Default
+    private BigDecimal generationCapacityCostPerDay = BigDecimal.ZERO;
+
     @Column(name = "avg_energy_cost_per_kwh", nullable = false, precision = 10, scale = 4)
     private BigDecimal avgEnergyCostPerKwh;
 

@@ -20,13 +20,15 @@ export default function NsoDashboard() {
   const navigate = useNavigate();
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [lookupDate, setLookupDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
-    scheduleApi.list().then((data) => {
-      const list = Array.isArray(data) ? data : (data as { content?: Schedule[] }).content ?? [];
-      setSchedules(list.slice(0, 8));
+    scheduleApi.list(page, 5).then((data) => {
+      setSchedules(data.content || []);
+      setTotalPages(data.totalPages || 1);
     }).catch(() => setSchedules([]));
-  }, []);
+  }, [page]);
 
   const latestPublished = schedules.find(s => s.status === 'PUBLISHED');
 
@@ -122,34 +124,41 @@ export default function NsoDashboard() {
           {schedules.length === 0 ? (
             <p className="text-sm text-muted-foreground">No schedules yet.</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {schedules.map(s => (
-                <li key={s.id} className="flex items-center justify-between py-2.5 text-sm">
-                  <div className="flex items-center gap-3">
-                    <span className="font-medium tabular-nums">{s.scheduleDate}</span>
-                    <StatusBadge status={s.status} />
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2.5 text-xs"
-                      onClick={() => navigate(`/nso/bids/${s.scheduleDate}`)}
-                    >
-                      Bids
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2.5 text-xs"
-                      onClick={() => navigate(`/nso/clearing/${s.scheduleDate}`)}
-                    >
-                      Clearing
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-border">
+                {schedules.map(s => (
+                  <li key={s.id} className="flex items-center justify-between py-2.5 text-sm">
+                    <div className="flex items-center gap-3">
+                      <span className="font-medium tabular-nums">{s.scheduleDate}</span>
+                      <StatusBadge status={s.status} />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => navigate(`/nso/bids/${s.scheduleDate}`)}
+                      >
+                        Bids
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => navigate(`/nso/clearing/${s.scheduleDate}`)}
+                      >
+                        Clearing
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between mt-4">
+                <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => Math.max(0, p - 1))}>Previous</Button>
+                <span className="text-xs text-muted-foreground">Page {page + 1} of {totalPages}</span>
+                <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>Next</Button>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
