@@ -23,7 +23,6 @@ This is **not** an operational bidding platform — it runs automated multi-day 
 ## Quick Start
 
 ```bash
-export JWT_SECRET="dev-secret-change-in-production-min-32-chars!!"
 docker compose up --build -d
 ```
 
