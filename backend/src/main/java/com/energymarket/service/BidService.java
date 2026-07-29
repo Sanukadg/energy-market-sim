@@ -13,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.FileWriter;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,14 +28,6 @@ public class BidService {
     private final PlantService plantService;
     private final UserRepository userRepository;
     private final TimeService timeService;
-
-    // #region agent log
-    private static void dbg(String hyp, String msg, String data) {
-        try (FileWriter fw = new FileWriter("/app/.cursor/debug-e99649.log", true)) {
-            fw.write("{\"sessionId\":\"e99649\",\"hypothesisId\":\"" + hyp + "\",\"location\":\"BidService.java\",\"message\":\"" + msg + "\",\"data\":" + data + ",\"timestamp\":" + System.currentTimeMillis() + "}\n");
-        } catch (Exception ignored) {}
-    }
-    // #endregion
 
     @Transactional
     public BidSubmissionResponse submitBids(UUID plantId, SubmitBidRequest request, UUID userId) {
@@ -58,12 +49,6 @@ public class BidService {
                 .findByPlantIdAndBidDateAndMarketType(plantId, request.getBidDate(), marketType)
                 .orElse(null);
 
-        // #region agent log
-        boolean isResubmission = submission != null;
-        int existingBidsBeforeClear = isResubmission ? submission.getHourlyBids().size() : 0;
-        dbg("A-B", "submitBids entry", "{\"runId\":\"post-fix\",\"isResubmission\":" + isResubmission + ",\"submissionId\":\"" + (isResubmission ? submission.getId() : "null") + "\",\"existingBidsBeforeClear\":" + existingBidsBeforeClear + ",\"requestSlots\":" + request.getSlots().size() + "}");
-        // #endregion
-
         if (submission == null) {
             submission = BidSubmission.builder()
                     .plant(plant)
@@ -83,10 +68,6 @@ public class BidService {
             bidSubmissionRepository.saveAndFlush(submission);
         }
 
-        // #region agent log
-        dbg("A-B", "after clear before add", "{\"bidsAfterClear\":" + submission.getHourlyBids().size() + ",\"submissionId\":\"" + submission.getId() + "\",\"runId\":\"post-fix\"}");
-        // #endregion
-
         for (SubmitBidRequest.HourlyBidSlotRequest slot : request.getSlots()) {
             HourlyBid bid = HourlyBid.builder()
                     .submission(submission)
@@ -98,10 +79,6 @@ public class BidService {
                     .build();
             submission.getHourlyBids().add(bid);
         }
-
-        // #region agent log
-        dbg("A-C", "after add before save", "{\"runId\":\"post-fix\",\"bidsAfterAdd\":" + submission.getHourlyBids().size() + ",\"isResubmission\":" + isResubmission + "}");
-        // #endregion
 
         if (!windowOpen) {
             bidSubmissionRepository.save(submission);
