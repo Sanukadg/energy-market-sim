@@ -6,6 +6,9 @@ import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -62,6 +65,25 @@ public class PowerPlant {
     @Builder.Default
     private boolean active = true;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "plant_suspended_dates", joinColumns = @JoinColumn(name = "plant_id"))
+    @Column(name = "suspended_date")
+    @Builder.Default
+    private Set<LocalDate> suspendedDates = new HashSet<>();
+
+    @Column(name = "min_bid_percent", precision = 6, scale = 2)
+    private BigDecimal minBidPercent;
+
+    @Column(name = "max_bid_percent", precision = 6, scale = 2)
+    private BigDecimal maxBidPercent;
+
+    /** Periods (1-24) the plant may bid in. Empty means all 24 hours are permitted. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "plant_allowed_bid_hours", joinColumns = @JoinColumn(name = "plant_id"))
+    @Column(name = "hour_period")
+    @Builder.Default
+    private Set<Short> allowedBidHours = new HashSet<>();
+
     @PrePersist
     void prePersist() {
         if (createdAt == null) {
@@ -71,5 +93,13 @@ public class PowerPlant {
 
     public BigDecimal getNonCommittedCapacityMW() {
         return totalCapacityMW.subtract(committedCapacityMW);
+    }
+
+    public boolean isSuspendedOn(LocalDate date) {
+        return suspendedDates.contains(date);
+    }
+
+    public boolean isHourAllowed(int period) {
+        return allowedBidHours.isEmpty() || allowedBidHours.contains((short) period);
     }
 }

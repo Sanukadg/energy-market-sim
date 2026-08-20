@@ -1,13 +1,18 @@
 package com.energymarket.service;
 
+import com.energymarket.dto.response.BidParticipationReportResponse;
 import com.energymarket.dto.response.DailyReportResponse;
 import com.energymarket.dto.response.MarketCostComparisonResponse;
 import com.energymarket.dto.response.MonthlyReportResponse;
 import com.energymarket.dto.response.TrendDataPoint;
 import com.energymarket.exception.ResourceNotFoundException;
 import com.energymarket.model.BidResult;
+import com.energymarket.model.BidSubmission;
+import com.energymarket.model.HourlyBid;
 import com.energymarket.model.MarketType;
+import com.energymarket.model.PowerPlant;
 import com.energymarket.repository.BidResultRepository;
+import com.energymarket.repository.BidSubmissionRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
@@ -27,6 +32,7 @@ import java.util.stream.Collectors;
 public class ReportService {
 
     private final BidResultRepository bidResultRepository;
+    private final BidSubmissionRepository bidSubmissionRepository;
     private final PlantService plantService;
 
     public DailyReportResponse getDailyReport(UUID plantId, LocalDate date, MarketType marketType) {
@@ -190,6 +196,56 @@ public class ReportService {
                 .avgWeightedEnergyCost(avgCost)
                 .clearingDays(clearingDays)
                 .summary(summary)
+                .build();
+    }
+
+    public BidParticipationReportResponse getBidParticipationReport(UUID plantId, LocalDate from, LocalDate to, MarketType marketType) {
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("'from' date must not be after 'to' date");
+        }
+        PowerPlant plant = plantService.findPlant(plantId);
+        int permittedHoursPerDay = plant.getAllowedBidHours().isEmpty() ? 24 : plant.getAllowedBidHours().size();
+
+        List<BidSubmission> submissions = bidSubmissionRepository
+                .findByPlantIdAndBidDateBetweenAndMarketTypeWithBids(plantId, from, to, marketType);
+        Map<LocalDate, Long> biddedByDate = submissions.stream()
+                .collect(Collectors.toMap(BidSubmission::getBidDate, bs -> bs.getHourlyBids().stream()
+                        .filter(HourlyBid::isBidding)
+                        .filter(b -> plant.isHourAllowed(b.getPeriod()))
+                        .count()));
+
+        List<BidResult> results = bidResultRepository
+                .findByPlantIdAndScheduleDateBetweenAndMarketType(plantId, from, to, marketType);
+        Map<LocalDate, Long> selectedByDate = results.stream()
+                .filter(r -> r.getAcceptedCapacityMW() != null && r.getAcceptedCapacityMW().compareTo(BigDecimal.ZERO) > 0)
+                .filter(r -> plant.isHourAllowed(r.getPeriod()))
+                .collect(Collectors.groupingBy(BidResult::getScheduleDate, Collectors.counting()));
+
+        List<BidParticipationReportResponse.Row> rows = new ArrayList<>();
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+            rows.add(BidParticipationReportResponse.Row.builder()
+                    .date(d)
+                    .permittedHours(permittedHoursPerDay)
+                    .biddedHours(biddedByDate.getOrDefault(d, 0L).intValue())
+                    .selectedHours(selectedByDate.getOrDefault(d, 0L).intValue())
+                    .build());
+        }
+
+        int totalPermitted = rows.stream().mapToInt(BidParticipationReportResponse.Row::getPermittedHours).sum();
+        int totalBidded = rows.stream().mapToInt(BidParticipationReportResponse.Row::getBiddedHours).sum();
+        int totalSelected = rows.stream().mapToInt(BidParticipationReportResponse.Row::getSelectedHours).sum();
+
+        return BidParticipationReportResponse.builder()
+                .plantName(plant.getName())
+                .from(from)
+                .to(to)
+                .permittedHoursPerDay(permittedHoursPerDay)
+                .rows(rows)
+                .totals(BidParticipationReportResponse.Row.builder()
+                        .permittedHours(totalPermitted)
+                        .biddedHours(totalBidded)
+                        .selectedHours(totalSelected)
+                        .build())
                 .build();
     }
 

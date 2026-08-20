@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { format, addDays } from 'date-fns';
 import { useBidStore } from '../stores/bidStore';
-import { plantApi, marketApi } from '../services/api';
+import { plantApi, marketApi, scheduleApi } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
-import type { Plant, BidWindowStatus } from '../types';
+import type { Plant, BidWindowStatus, Schedule } from '../types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +26,7 @@ export default function SubmitBidPage() {
   const { plantId } = useAuthStore();
   const { draftBids, setDraftBid, fillAllBids, submitBids, loadSubmitted, initDraft, submittedBid } = useBidStore();
   const [plant, setPlant] = useState<Plant | null>(null);
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [windowStatus, setWindowStatus] = useState<BidWindowStatus | null>(null);
   const [countdown, setCountdown] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -35,9 +36,11 @@ export default function SubmitBidPage() {
   useEffect(() => {
     autoFilledRef.current = false;
     setPlant(null);
+    setSchedule(null);
     initDraft();
     loadSubmitted(date);
     if (plantId) plantApi.get(plantId).then(setPlant);
+    scheduleApi.get(date).then(setSchedule).catch(() => setSchedule(null));
     marketApi.bidWindow(date).then(setWindowStatus).catch(() => setWindowStatus(null));
     const timer = setInterval(() => {
       marketApi.bidWindow(date).then(setWindowStatus).catch(() => {});
@@ -59,6 +62,7 @@ export default function SubmitBidPage() {
     if (!plant || autoFilledRef.current) return;
     autoFilledRef.current = true;
     if (!submittedBid) {
+      initDraft(plant.allowedBidHours);
       const rate = plant.avgBidRatePerKwh ?? plant.avgEnergyCostPerKwh;
       fillAllBids(plant.nonCommittedCapacityMW, rate);
     }
@@ -68,6 +72,10 @@ export default function SubmitBidPage() {
     e.preventDefault();
     if (windowStatus && !windowStatus.open) {
       setStatus({ ok: false, msg: 'Bid window is closed' });
+      return;
+    }
+    if (!canBid) {
+      setStatus({ ok: false, msg: 'This plant cannot submit bids right now' });
       return;
     }
     setLoading(true);
@@ -85,6 +93,13 @@ export default function SubmitBidPage() {
 
   const maxCapacity = plant?.nonCommittedCapacityMW ?? 0;
   const windowOpen = windowStatus?.open ?? false;
+  const slotsByPeriod = new Map(schedule?.hourlySlots.map((s) => [s.period, s]));
+  const isDisabled = !!plant && !plant.active;
+  const isSuspended = !!plant?.suspendedDates.includes(date);
+  const canBid = !isDisabled && !isSuspended;
+  const allowedHours = plant?.allowedBidHours ?? [];
+  const isHourAllowed = (period: number) => allowedHours.length === 0 || allowedHours.includes(period);
+  const visibleBids = draftBids.filter((b) => isHourAllowed(b.period));
 
   return (
     <div className="space-y-6">
@@ -92,6 +107,19 @@ export default function SubmitBidPage() {
         <h1 className="text-2xl font-bold tracking-tight">Submit Bids</h1>
         <p className="text-muted-foreground text-sm mt-1">Date: {date}</p>
       </div>
+
+      {/* Disabled/suspended status */}
+      {!canBid && (
+        <Alert className="border-red-300 bg-red-50">
+          <AlertCircle className="size-4 text-red-600" />
+          <AlertTitle className="text-red-800">{isDisabled ? 'Plant disabled' : 'Plant suspended'}</AlertTitle>
+          <AlertDescription className="text-red-700">
+            {isDisabled
+              ? 'This plant has been disabled by the NSO admin and cannot submit bids until re-enabled.'
+              : `This plant is suspended on ${date} and cannot submit bids for this date.`}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Window status */}
       {windowOpen ? (
@@ -149,6 +177,8 @@ export default function SubmitBidPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Period</TableHead>
+                  <TableHead className="text-right">Published Demand (MW)</TableHead>
+                  <TableHead className="text-right">Published Market Cap. (MW)</TableHead>
                   <TableHead>Bidding</TableHead>
                   <TableHead>Reason (if not bidding)</TableHead>
                   <TableHead className="text-right">Capacity (MW)</TableHead>
@@ -156,9 +186,15 @@ export default function SubmitBidPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {draftBids.map((b) => (
+                {visibleBids.map((b) => (
                   <TableRow key={b.period} className={b.isBidding ? '' : 'opacity-60'}>
                     <TableCell className="font-medium">{b.period}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">
+                      {slotsByPeriod.get(b.period)?.totalDemandMW ?? '—'}
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground">
+                      {slotsByPeriod.get(b.period)?.marketCapacityMW ?? '—'}
+                    </TableCell>
                     <TableCell>
                       <input
                         type="checkbox"
@@ -223,8 +259,8 @@ export default function SubmitBidPage() {
         )}
 
         <div className="flex items-center gap-3 mt-4">
-          <Button type="submit" disabled={loading || !windowOpen}>
-            {loading ? 'Submitting...' : windowOpen ? 'Submit Bids' : 'Window Closed'}
+          <Button type="submit" disabled={loading || !windowOpen || !canBid}>
+            {loading ? 'Submitting...' : !canBid ? (isDisabled ? 'Plant Disabled' : 'Plant Suspended') : windowOpen ? 'Submit Bids' : 'Window Closed'}
           </Button>
           {!windowOpen && (
             <Badge variant="secondary">Bidding is currently closed for {date}</Badge>

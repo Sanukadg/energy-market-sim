@@ -13,26 +13,34 @@ export interface HourlyBidDraft {
 interface BidStore {
   draftBids: HourlyBidDraft[];
   submittedBid: BidSubmission | null;
-  initDraft: () => void;
+  initDraft: (allowedBidHours?: number[]) => void;
   setDraftBid: (period: number, data: Partial<HourlyBidDraft>) => void;
   fillAllBids: (capacityMW: number, ratePerKwh: number) => void;
   submitBids: (date: string, marketType?: MarketType) => Promise<void>;
   loadSubmitted: (date: string, marketType?: MarketType) => Promise<void>;
 }
 
-const defaultDraft = (): HourlyBidDraft[] =>
-  Array.from({ length: 24 }, (_, i) => ({
-    period: i + 1,
-    isBidding: true,
-    bidCapacityMW: 0,
-    bidRatePerKwh: 0,
-  }));
+const isHourAllowed = (allowedBidHours: number[] | undefined, period: number) =>
+  !allowedBidHours || allowedBidHours.length === 0 || allowedBidHours.includes(period);
+
+const defaultDraft = (allowedBidHours?: number[]): HourlyBidDraft[] =>
+  Array.from({ length: 24 }, (_, i) => {
+    const period = i + 1;
+    const allowed = isHourAllowed(allowedBidHours, period);
+    return {
+      period,
+      isBidding: allowed,
+      reasonCode: allowed ? undefined : 'NOT_PERMITTED',
+      bidCapacityMW: 0,
+      bidRatePerKwh: 0,
+    };
+  });
 
 export const useBidStore = create<BidStore>((set, get) => ({
   draftBids: defaultDraft(),
   submittedBid: null,
 
-  initDraft: () => set({ draftBids: defaultDraft() }),
+  initDraft: (allowedBidHours) => set({ draftBids: defaultDraft(allowedBidHours) }),
 
   setDraftBid: (period, data) => {
     set({
@@ -44,13 +52,17 @@ export const useBidStore = create<BidStore>((set, get) => ({
 
   fillAllBids: (capacityMW, ratePerKwh) => {
     set({
-      draftBids: get().draftBids.map((b) => ({
-        ...b,
-        isBidding: true,
-        bidCapacityMW: capacityMW,
-        bidRatePerKwh: ratePerKwh,
-        reasonCode: undefined,
-      })),
+      draftBids: get().draftBids.map((b) =>
+        b.reasonCode === 'NOT_PERMITTED'
+          ? b
+          : {
+              ...b,
+              isBidding: true,
+              bidCapacityMW: capacityMW,
+              bidRatePerKwh: ratePerKwh,
+              reasonCode: undefined,
+            }
+      ),
     });
   },
 

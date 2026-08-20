@@ -14,6 +14,7 @@ import DailyReportPage from './pages/DailyReportPage';
 import MonthlyReportPage from './pages/MonthlyReportPage';
 import AiChatPage from './pages/AiChatPage';
 import UserManagementPage from './pages/UserManagementPage';
+import PlantDetailPage from './pages/PlantDetailPage';
 import PlantSettingsPage from './pages/PlantSettingsPage';
 import SimulationDashboardPage from './pages/SimulationDashboardPage';
 import NsoDailyReportPage from './pages/NsoDailyReportPage';
@@ -32,6 +33,7 @@ function AppRoutes() {
         <Route path="/simulation" element={<SimulationDashboardPage />} />
         <Route path="/nso/dashboard" element={<NsoDashboard />} />
         <Route path="/nso/users" element={<UserManagementPage />} />
+        <Route path="/nso/plants/:id" element={<PlantDetailPage />} />
         <Route path="/nso/schedule/new" element={<PublishSchedulePage />} />
         <Route path="/nso/bids/:date" element={<ViewAllBidsPage />} />
         <Route path="/nso/clearing/:date" element={<RunClearingPage />} />

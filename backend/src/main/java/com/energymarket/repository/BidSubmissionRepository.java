@@ -19,6 +19,9 @@ public interface BidSubmissionRepository extends JpaRepository<BidSubmission, UU
     @Query("SELECT bs FROM BidSubmission bs LEFT JOIN FETCH bs.hourlyBids WHERE bs.plant.id = :plantId AND bs.bidDate = :bidDate AND bs.marketType = :marketType")
     Optional<BidSubmission> findByPlantIdAndBidDateAndMarketTypeWithBids(UUID plantId, LocalDate bidDate, MarketType marketType);
 
+    @Query("SELECT bs FROM BidSubmission bs LEFT JOIN FETCH bs.hourlyBids WHERE bs.plant.id = :plantId AND bs.bidDate BETWEEN :from AND :to AND bs.marketType = :marketType")
+    List<BidSubmission> findByPlantIdAndBidDateBetweenAndMarketTypeWithBids(UUID plantId, LocalDate from, LocalDate to, MarketType marketType);
+
     List<BidSubmission> findByBidDateAndMarketType(LocalDate bidDate, MarketType marketType);
 
     @Query("SELECT bs FROM BidSubmission bs LEFT JOIN FETCH bs.hourlyBids LEFT JOIN FETCH bs.plant WHERE bs.bidDate = :bidDate AND bs.marketType = :marketType AND bs.status <> :status")

@@ -33,7 +33,10 @@ public class BidService {
     public BidSubmissionResponse submitBids(UUID plantId, SubmitBidRequest request, UUID userId) {
         PowerPlant plant = plantService.findPlant(plantId);
         if (!plant.isActive()) {
-            throw new IllegalArgumentException("Plant is inactive");
+            throw new IllegalArgumentException("Plant is disabled and cannot submit bids");
+        }
+        if (plant.isSuspendedOn(request.getBidDate())) {
+            throw new IllegalArgumentException("Plant is suspended on " + request.getBidDate() + " and cannot submit bids");
         }
 
         MarketType marketType = request.getMarketType() != null ? request.getMarketType() : MarketType.ENERGY;
@@ -110,11 +113,30 @@ public class BidService {
 
         for (SubmitBidRequest.HourlyBidSlotRequest slot : request.getSlots()) {
             if (slot.isBidding()) {
+                if (!plant.isHourAllowed(slot.getPeriod())) {
+                    throw new IllegalArgumentException("Plant is not permitted to bid in period " + slot.getPeriod());
+                }
                 if (slot.getBidCapacityMW() == null || slot.getBidRatePerKwh() == null) {
                     throw new IllegalArgumentException("Capacity and rate required when bidding");
                 }
                 if (slot.getBidRatePerKwh().compareTo(BigDecimal.ZERO) <= 0) {
                     throw new IllegalArgumentException("Bid rate must be greater than zero");
+                }
+                if (plant.getMinBidPercent() != null) {
+                    BigDecimal minRate = plant.getAvgEnergyCostPerKwh().multiply(
+                            BigDecimal.ONE.add(plant.getMinBidPercent().divide(BigDecimal.valueOf(100))));
+                    if (slot.getBidRatePerKwh().compareTo(minRate) < 0) {
+                        throw new IllegalArgumentException("Bid rate for period " + slot.getPeriod()
+                                + " is below the plant's minimum allowed rate of " + minRate);
+                    }
+                }
+                if (plant.getMaxBidPercent() != null) {
+                    BigDecimal maxRate = plant.getAvgEnergyCostPerKwh().multiply(
+                            BigDecimal.ONE.add(plant.getMaxBidPercent().divide(BigDecimal.valueOf(100))));
+                    if (slot.getBidRatePerKwh().compareTo(maxRate) > 0) {
+                        throw new IllegalArgumentException("Bid rate for period " + slot.getPeriod()
+                                + " exceeds the plant's maximum allowed rate of " + maxRate);
+                    }
                 }
                 if (slot.getBidCapacityMW().compareTo(maxCapacity) > 0) {
                     throw new InsufficientCapacityException(

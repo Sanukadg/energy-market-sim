@@ -2,7 +2,7 @@ import axios from 'axios';
 import type {
   AuthResponse, BidSubmission, ClearingResult, DailyReport, MarketType,
   MonthlyReport, Plant, Schedule, TrendDataPoint, AiInsight,
-  UserAccount, BidWindowStatus, MarketCostComparison, FuelType,
+  UserAccount, BidWindowStatus, MarketCostComparison, FuelType, BidParticipationReport,
 } from '../types';
 
 const api = axios.create({ baseURL: '/api/v1' });
@@ -33,10 +33,19 @@ export const userApi = {
 
 export const plantApi = {
   list: () => api.get<Plant[]>('/plants').then(r => r.data),
+  listAll: () => api.get<Plant[]>('/plants/all').then(r => r.data),
   get: (id: string) => api.get<Plant>(`/plants/${id}`).then(r => r.data),
   getOwn: () => api.get<Plant>('/plants/me').then(r => r.data),
   updateOwn: (data: { avgEnergyCostPerKwh?: number; avgBidRatePerKwh?: number }) =>
     api.put<Plant>('/plants/me', data).then(r => r.data),
+  disable: (id: string) => api.patch<Plant>(`/plants/${id}/disable`).then(r => r.data),
+  enable: (id: string) => api.patch<Plant>(`/plants/${id}/enable`).then(r => r.data),
+  suspend: (id: string, dates: string[]) =>
+    api.patch<Plant>(`/plants/${id}/suspend`, { dates }).then(r => r.data),
+  unsuspend: (id: string, dates?: string[]) =>
+    api.patch<Plant>(`/plants/${id}/unsuspend`, dates ? { dates } : {}).then(r => r.data),
+  updateBidConstraints: (id: string, data: { minBidPercent: number | null; maxBidPercent: number | null; allowedBidHours: number[] }) =>
+    api.patch<Plant>(`/plants/${id}/bid-constraints`, data).then(r => r.data),
 };
 
 export const scheduleApi = {
@@ -83,6 +92,8 @@ export const reportApi = {
     api.get<MarketCostComparison>(`/reports/market-comparison/${yearMonth}`, { params: { marketType } }).then(r => r.data),
   trends: (from: string, to: string, plantId?: string, marketType: MarketType = 'ENERGY') =>
     api.get<TrendDataPoint[]>(`/reports/trends/${from}/${to}`, { params: { plantId, marketType } }).then(r => r.data),
+  bidParticipation: (plantId: string, from: string, to: string, marketType: MarketType = 'ENERGY') =>
+    api.get<BidParticipationReport>(`/reports/bid-participation/${plantId}/${from}/${to}`, { params: { marketType } }).then(r => r.data),
 };
 
 export const aiApi = {

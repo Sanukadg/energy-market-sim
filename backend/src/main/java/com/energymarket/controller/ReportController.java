@@ -1,5 +1,6 @@
 package com.energymarket.controller;
 
+import com.energymarket.dto.response.BidParticipationReportResponse;
 import com.energymarket.dto.response.DailyReportResponse;
 import com.energymarket.dto.response.MarketCostComparisonResponse;
 import com.energymarket.dto.response.MonthlyReportResponse;
@@ -69,6 +70,17 @@ public class ReportController {
     public MarketCostComparisonResponse marketComparison(@PathVariable YearMonth yearMonth,
                                                            @RequestParam(defaultValue = "ENERGY") MarketType marketType) {
         return reportService.getMarketCostComparison(yearMonth, marketType);
+    }
+
+    @GetMapping("/bid-participation/{plantId}/{from}/{to}")
+    @PreAuthorize("hasAnyRole('NSO_ADMIN','PLANT_OPERATOR')")
+    public BidParticipationReportResponse bidParticipation(@PathVariable UUID plantId,
+                                     @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                     @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                     @RequestParam(defaultValue = "ENERGY") MarketType marketType,
+                                     @AuthenticationPrincipal UserPrincipal principal) {
+        enforcePlantAccess(principal, plantId);
+        return reportService.getBidParticipationReport(plantId, from, to, marketType);
     }
 
     @GetMapping("/daily/{date}/export")

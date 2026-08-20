@@ -21,7 +21,7 @@ export interface SimulationDefaults {
   hourlyDemand: number[];
   plants: SimulationPlantConfig[];
 }
-export type BidReasonCode = 'EMERGENCY_REPAIR' | 'UNDER_OVERHAUL' | 'FUEL_SHORTAGE';
+export type BidReasonCode = 'EMERGENCY_REPAIR' | 'UNDER_OVERHAUL' | 'FUEL_SHORTAGE' | 'NOT_PERMITTED';
 
 export interface AuthResponse {
   token: string;
@@ -41,6 +41,11 @@ export interface Plant {
   avgEnergyCostPerKwh: number;
   avgBidRatePerKwh: number | null;
   active: boolean;
+  suspendedDates: string[];
+  minBidPercent: number | null;
+  maxBidPercent: number | null;
+  allowedBidHours: number[];
+  createdAt: string;
 }
 
 export interface DemandSlot {
@@ -96,6 +101,22 @@ export interface ClearingResult {
   scheduleDate: string;
   marketType: MarketType;
   periods: ClearingPeriod[];
+}
+
+export interface BidParticipationRow {
+  date: string;
+  permittedHours: number;
+  biddedHours: number;
+  selectedHours: number;
+}
+
+export interface BidParticipationReport {
+  plantName: string;
+  from: string;
+  to: string;
+  permittedHoursPerDay: number;
+  rows: BidParticipationRow[];
+  totals: BidParticipationRow;
 }
 
 export interface DailyReportRow {

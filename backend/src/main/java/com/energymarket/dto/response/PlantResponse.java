@@ -6,6 +6,8 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -21,5 +23,9 @@ public class PlantResponse {
     private BigDecimal avgEnergyCostPerKwh;
     private BigDecimal avgBidRatePerKwh;
     private boolean active;
+    private List<LocalDate> suspendedDates;
+    private BigDecimal minBidPercent;
+    private BigDecimal maxBidPercent;
+    private List<Integer> allowedBidHours;
     private Instant createdAt;
 }
