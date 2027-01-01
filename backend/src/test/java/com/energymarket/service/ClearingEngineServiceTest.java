@@ -69,6 +69,23 @@ class ClearingEngineServiceTest {
         assertEquals(new BigDecimal("44.5"), p1.get().getMarketClearingPrice());
     }
 
+    @Test
+    void zeroMarketCapacity_dispatchesNothing() {
+        when(scheduleRepository.findByScheduleDateAndMarketTypeWithSlots(date, MarketType.ENERGY))
+                .thenReturn(Optional.of(buildSchedule(BigDecimal.ZERO)));
+        when(bidSubmissionRepository.findByBidDateAndMarketTypeAndStatusNot(date, MarketType.ENERGY, BidSubmissionStatus.LATE))
+                .thenReturn(List.of(buildSubmission(plant1, List.of(
+                        hourlyBid((short) 1, new BigDecimal("300"), new BigDecimal("44.5"))))));
+        when(plantRepository.findByActiveTrue()).thenReturn(List.of(plant1));
+        when(bidResultRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        List<BidResult> results = clearingEngineService.runClearing(date, (short) 1, MarketType.ENERGY);
+
+        assertEquals(1, results.size());
+        assertEquals(BigDecimal.ZERO, results.get(0).getAcceptedCapacityMW());
+        assertEquals(BigDecimal.ZERO, results.get(0).getMarketClearingPrice());
+    }
+
     private DemandSchedule buildSchedule(BigDecimal marketCapacity) {
         DemandSchedule schedule = DemandSchedule.builder()
                 .scheduleDate(date).status(ScheduleStatus.PUBLISHED).marketType(MarketType.ENERGY).build();

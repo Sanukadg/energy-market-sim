@@ -363,7 +363,7 @@ export default function SimulationDashboardPage() {
                   }}
                 />
               </div>
-              <p className="hint pb-2">Market capacity per period = demand − committed capacity ({committedCapacity || 0} MW)</p>
+              <p className="hint pb-2">Market capacity per period = demand − committed capacity ({committedCapacity || 0} MW), never below 0</p>
             </div>
             <MarketDay hours={demandHours(hourlyDemand, committedCapacity)} />
             <div className="border-t-0!"><HourInputs idPrefix="sim-demand" values={hourlyDemand} onChange={updateDemand} /></div>

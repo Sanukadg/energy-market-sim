@@ -27,7 +27,7 @@ public class SimulationBidGenerator {
             int period = demandSlot.getPeriod();
             BigDecimal marketCap = demandSlot.getMarketCapacityMW() != null
                     ? demandSlot.getMarketCapacityMW()
-                    : demandSlot.getTotalDemandMW().subtract(demandSlot.getCommittedCapacityMW());
+                    : demandSlot.getTotalDemandMW().subtract(demandSlot.getCommittedCapacityMW()).max(BigDecimal.ZERO);
             slots.add(bidStrategy.generate(plant, period, marketCap, maxCapacity));
         }
         return slots;
