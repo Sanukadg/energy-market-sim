@@ -12,20 +12,19 @@ interface AuthStore {
   hydrate: () => void;
 }
 
-export const useAuthStore = create<AuthStore>((set) => ({
-  token: null,
-  role: null,
-  plantId: null,
-  plantName: null,
+const readSession = () => ({
+  token: localStorage.getItem('token'),
+  role: localStorage.getItem('role') as UserRole | null,
+  plantId: localStorage.getItem('plantId'),
+  plantName: localStorage.getItem('plantName'),
+});
 
-  hydrate: () => {
-    set({
-      token: localStorage.getItem('token'),
-      role: localStorage.getItem('role') as UserRole | null,
-      plantId: localStorage.getItem('plantId'),
-      plantName: localStorage.getItem('plantName'),
-    });
-  },
+// The session is read before the first render, so a refresh keeps its page
+// instead of bouncing through /login to the dashboard.
+export const useAuthStore = create<AuthStore>((set) => ({
+  ...readSession(),
+
+  hydrate: () => set(readSession()),
 
   login: async (username, password) => {
     const res = await authApi.login(username, password);
