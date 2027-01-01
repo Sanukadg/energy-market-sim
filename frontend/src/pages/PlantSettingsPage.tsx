@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
 import { plantApi } from '../services/api';
 import type { Plant } from '../types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loading, Notice, PageHead, PanelHead } from '@/components/console';
+import { label } from '@/lib/format';
 
 export default function PlantSettingsPage() {
   const [plant, setPlant] = useState<Plant | null>(null);
@@ -42,69 +40,40 @@ export default function PlantSettingsPage() {
     }
   };
 
-  if (!plant) return <p className="text-muted-foreground text-sm">Loading...</p>;
+  if (!plant) return <Loading />;
 
   return (
-    <div className="space-y-6 max-w-lg">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Plant Settings</h1>
-        <p className="text-muted-foreground text-sm mt-1">{plant.name}</p>
-      </div>
+    <>
+      <PageHead title="Plant Settings"><p>{plant.name}</p></PageHead>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Plant Info</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm space-y-1 text-muted-foreground">
-          <p>Fuel: <span className="text-foreground font-medium">{plant.fuelType}</span></p>
-          <p>Total capacity: <span className="text-foreground font-medium">{plant.totalCapacityMW} MW</span></p>
-          <p>Committed (PPA): <span className="text-foreground font-medium">{plant.committedCapacityMW} MW</span></p>
-          <p>Market capacity: <span className="text-foreground font-medium">{plant.nonCommittedCapacityMW} MW</span></p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Cost Parameters</CardTitle>
-          <CardDescription>These values are used to pre-fill your bids</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSave} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="energy-cost">Average Energy Cost (Rs/kWh)</Label>
-              <Input
-                id="energy-cost"
-                type="number"
-                step="0.01"
-                required
-                value={avgEnergyCost}
-                onChange={(e) => setAvgEnergyCost(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">Marginal cost floor — bidding below this reduces profit.</p>
+      <div className="panel split split-7-5">
+        <section>
+          <PanelHead title="Cost Parameters" hint="These values are used to pre-fill your bids" />
+          <form onSubmit={handleSave} className="seam grid max-w-md gap-5 px-6 py-6">
+            <div className="field">
+              <label htmlFor="energy-cost">Average Energy Cost (Rs/kWh)</label>
+              <Input id="energy-cost" type="number" step="0.01" required aria-describedby="energy-cost-hint" value={avgEnergyCost} onChange={(e) => setAvgEnergyCost(e.target.value)} />
+              <p id="energy-cost-hint" className="hint">Marginal cost floor. Bidding below this reduces profit.</p>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="bid-rate">Reference Bid Rate (Rs/kWh)</Label>
-              <Input
-                id="bid-rate"
-                type="number"
-                step="0.01"
-                value={avgBidRate}
-                onChange={(e) => setAvgBidRate(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">Your typical bid level. Leave blank to use energy cost.</p>
+            <div className="field">
+              <label htmlFor="bid-rate">Reference Bid Rate (Rs/kWh)</label>
+              <Input id="bid-rate" type="number" step="0.01" aria-describedby="bid-rate-hint" value={avgBidRate} onChange={(e) => setAvgBidRate(e.target.value)} />
+              <p id="bid-rate-hint" className="hint">Your typical bid level. Leave blank to use energy cost.</p>
             </div>
-
-            {status && (
-              <Alert className={status.ok ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}>
-                {status.ok ? <CheckCircle2 className="size-4 text-green-600" /> : <AlertCircle className="size-4 text-red-600" />}
-                <AlertDescription className={status.ok ? 'text-green-800' : 'text-red-800'}>{status.msg}</AlertDescription>
-              </Alert>
-            )}
-
-            <Button type="submit" disabled={loading}>{loading ? 'Saving...' : 'Save Changes'}</Button>
+            {status && <Notice ok={status.ok}>{status.msg}</Notice>}
+            <Button type="submit" disabled={loading} className="justify-self-start">{loading ? 'Saving…' : 'Save Changes'}</Button>
           </form>
-        </CardContent>
-      </Card>
-    </div>
+        </section>
+        <section>
+          <PanelHead title="Plant Info" />
+          <dl className="specs seam">
+            <div><dt>Fuel</dt><dd>{label(plant.fuelType)}</dd></div>
+            <div><dt>Total capacity</dt><dd className="m">{plant.totalCapacityMW} MW</dd></div>
+            <div><dt>Committed (PPA)</dt><dd className="m">{plant.committedCapacityMW} MW</dd></div>
+            <div><dt>Market capacity</dt><dd className="m">{plant.nonCommittedCapacityMW} MW</dd></div>
+          </dl>
+        </section>
+      </div>
+    </>
   );
 }

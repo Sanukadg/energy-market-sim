@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Terrain } from '@lucasmarkes/hairline/react';
 import { useAuthStore } from '../stores/authStore';
+import { Notice } from '@/components/console';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -26,23 +28,31 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100">
-      <form onSubmit={handleSubmit} className="card w-full max-w-md space-y-4">
-        <h1 className="text-2xl font-bold text-center">Electricity Bidding Market</h1>
-        <p className="text-sm text-slate-500 text-center">NSO Admin: admin / admin123 · Plant: plant1 / admin123</p>
-        {error && <p className="text-red-600 text-sm">{error}</p>}
-        <div>
-          <label className="block text-sm mb-1">Username</label>
-          <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} required />
-        </div>
-        <div>
-          <label className="block text-sm mb-1">Password</label>
-          <input type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
-        <button type="submit" disabled={loading} className="btn btn-primary w-full">
-          {loading ? 'Signing in...' : 'Sign In'}
-        </button>
-      </form>
-    </div>
+    <main className="shell grid min-h-dvh content-center items-center gap-10 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+      <div className="w-full max-w-sm">
+        <h1 className="text-[2.5rem]!">Electricity Bidding Market</h1>
+        <form onSubmit={handleSubmit} className="mt-8 grid gap-4">
+          {error && <Notice ok={false}>{error}</Notice>}
+          <div className="field">
+            <label htmlFor="username">Username</label>
+            <input id="username" name="username" autoComplete="username" className="input" value={username} onChange={(e) => setUsername(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input id="password" name="password" autoComplete="current-password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </div>
+          <button type="submit" disabled={loading} className="btn btn-primary mt-2 w-full">
+            {loading ? 'Signing in…' : 'Sign In'}
+          </button>
+        </form>
+        <dl className="mt-8 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 border-t pt-4 text-sm">
+          <dt className="text-dim">NSO Admin</dt><dd className="m">admin / admin123</dd>
+          <dt className="text-dim">Plant</dt><dd className="m">plant1 / admin123</dd>
+        </dl>
+      </div>
+      <div className="figure-box on-paper mx-auto w-full max-w-md lg:max-w-none">
+        <Terrain intensity={0.7} label="A field of pillars that rise around the pointer" />
+      </div>
+    </main>
   );
 }
