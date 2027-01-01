@@ -2,17 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { userApi, authApi, plantApi } from '../services/api';
 import type { UserAccount, Plant, FuelType } from '../types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Notice, PageHead, PanelHead } from '@/components/console';
+import { label, NONE } from '@/lib/format';
+import { X } from 'lucide-react';
 
 const FUEL_TYPES: FuelType[] = ['DIESEL', 'COAL', 'LNG', 'NAPTHA', 'FURNACE_OIL', 'BESS', 'HYDRO'];
+
+const TABS = [
+  { id: 'register', label: 'Register New Plant' },
+  { id: 'assign', label: 'Assign Operator' },
+  { id: 'plants', label: 'Manage Plants' },
+] as const;
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -156,227 +160,174 @@ export default function UserManagementPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Plants &amp; Users</h1>
-        <p className="text-muted-foreground text-sm mt-1">Register plants and manage operator accounts</p>
-      </div>
+    <>
+      <PageHead title={<>Plants &amp; Users</>}><p>Register plants and manage operator accounts</p></PageHead>
 
-      <div className="flex gap-2">
-        <Button variant={tab === 'register' ? 'default' : 'outline'} size="sm" onClick={() => setTab('register')}>Register New Plant</Button>
-        <Button variant={tab === 'assign' ? 'default' : 'outline'} size="sm" onClick={() => setTab('assign')}>Assign Operator</Button>
-        <Button variant={tab === 'plants' ? 'default' : 'outline'} size="sm" onClick={() => setTab('plants')}>Manage Plants</Button>
-      </div>
+      {status && <Notice ok={status.ok}>{status.msg}</Notice>}
 
-      {status && (
-        <Alert className={status.ok ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}>
-          {status.ok ? <CheckCircle2 className="size-4 text-green-600" /> : <AlertCircle className="size-4 text-red-600" />}
-          <AlertDescription className={status.ok ? 'text-green-800' : 'text-red-800'}>{status.msg}</AlertDescription>
-        </Alert>
-      )}
+      <section className="panel">
+        <div role="tablist" aria-label="Plants and operators" className="tabs">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls="tab-panel" className="tab" onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
 
-      {tab === 'register' && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Register New Plant</CardTitle>
-            <CardDescription>Creates both the plant and an operator login</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleRegister} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label>Plant Name</Label>
-                  <Input required value={registerForm.plantName} onChange={(e) => setRegisterForm({ ...registerForm, plantName: e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Fuel Type</Label>
-                  <Select value={registerForm.fuelType} onValueChange={(v) => setRegisterForm({ ...registerForm, fuelType: (v ?? 'DIESEL') as FuelType })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {FUEL_TYPES.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Total Capacity (MW)</Label>
-                  <Input type="number" required value={registerForm.totalCapacityMW} onChange={(e) => setRegisterForm({ ...registerForm, totalCapacityMW: +e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Committed Capacity (MW)</Label>
-                  <Input type="number" value={registerForm.committedCapacityMW} onChange={(e) => setRegisterForm({ ...registerForm, committedCapacityMW: +e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Generation Capacity Cost (Rs/Day)</Label>
-                  <Input type="number" value={registerForm.generationCapacityCostPerDay} onChange={(e) => setRegisterForm({ ...registerForm, generationCapacityCostPerDay: +e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Avg Energy Cost (Rs/kWh)</Label>
-                  <Input type="number" step="0.01" required value={registerForm.avgEnergyCostPerKwh} onChange={(e) => setRegisterForm({ ...registerForm, avgEnergyCostPerKwh: +e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Operator Username</Label>
-                  <Input required value={registerForm.operatorUsername} onChange={(e) => setRegisterForm({ ...registerForm, operatorUsername: e.target.value })} />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Operator Password</Label>
-                  <Input type="password" required value={registerForm.operatorPassword} onChange={(e) => setRegisterForm({ ...registerForm, operatorPassword: e.target.value })} />
-                </div>
-              </div>
-              <Button type="submit">Register Plant &amp; Operator</Button>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {tab === 'assign' && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Assign Operator to Existing Plant</CardTitle>
-            <CardDescription>Create an additional operator login for a plant</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleAssign} className="space-y-4 max-w-sm">
-              <div className="space-y-1.5">
-                <Label>Plant</Label>
-                <Select value={assignForm.plantId} onValueChange={(v) => setAssignForm({ ...assignForm, plantId: v ?? '' })}>
-                  <SelectTrigger><SelectValue placeholder="Select plant" /></SelectTrigger>
-                  <SelectContent>
-                    {plants.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Username</Label>
-                <Input required value={assignForm.username} onChange={(e) => setAssignForm({ ...assignForm, username: e.target.value })} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Password</Label>
-                <Input type="password" required value={assignForm.password} onChange={(e) => setAssignForm({ ...assignForm, password: e.target.value })} />
-              </div>
-              <Button type="submit">Create Operator Login</Button>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {tab === 'plants' && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Manage Plants</CardTitle>
-            <CardDescription>Disable a plant indefinitely, or suspend it on one or more specific dates. Disabled or suspended plants cannot submit bids for the affected date(s).</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {allPlants.map((p) => {
-              const s = plantStatusLabel(p);
-              const suspended = upcomingSuspendedDates(p);
-              const staged = stagedDates[p.id] ?? [];
-              return (
-                <div key={p.id} className="rounded-lg border p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Link to={`/nso/plants/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
-                      <Badge variant={s.variant} className="text-xs">{s.text}</Badge>
-                    </div>
-                    {p.active ? (
-                      <Button type="button" size="sm" variant="destructive" onClick={() => handleDisable(p.id)}>
-                        Disable
-                      </Button>
-                    ) : (
-                      <Button type="button" size="sm" onClick={() => handleEnable(p.id)}>
-                        Enable
-                      </Button>
-                    )}
+        <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
+          {tab === 'register' && (
+            <>
+              <PanelHead title="Register New Plant" hint="Creates both the plant and an operator login" />
+              <form onSubmit={handleRegister} className="grid gap-5 px-6 pb-6">
+                <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="field">
+                    <label htmlFor="reg-name">Plant Name</label>
+                    <Input id="reg-name" required value={registerForm.plantName} onChange={(e) => setRegisterForm({ ...registerForm, plantName: e.target.value })} />
                   </div>
+                  <div className="field">
+                    <label htmlFor="reg-fuel">Fuel Type</label>
+                    <Select value={registerForm.fuelType} onValueChange={(v) => setRegisterForm({ ...registerForm, fuelType: (v ?? 'DIESEL') as FuelType })}>
+                      <SelectTrigger id="reg-fuel"><SelectValue>{(v: string) => label(v)}</SelectValue></SelectTrigger>
+                      <SelectContent>
+                        {FUEL_TYPES.map(f => <SelectItem key={f} value={f}>{label(f)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-total">Total Capacity (MW)</label>
+                    <Input id="reg-total" type="number" required value={registerForm.totalCapacityMW} onChange={(e) => setRegisterForm({ ...registerForm, totalCapacityMW: +e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-committed">Committed Capacity (MW)</label>
+                    <Input id="reg-committed" type="number" value={registerForm.committedCapacityMW} onChange={(e) => setRegisterForm({ ...registerForm, committedCapacityMW: +e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-gencost">Generation Capacity Cost (Rs/Day)</label>
+                    <Input id="reg-gencost" type="number" value={registerForm.generationCapacityCostPerDay} onChange={(e) => setRegisterForm({ ...registerForm, generationCapacityCostPerDay: +e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-cost">Avg Energy Cost (Rs/kWh)</label>
+                    <Input id="reg-cost" type="number" step="0.01" required value={registerForm.avgEnergyCostPerKwh} onChange={(e) => setRegisterForm({ ...registerForm, avgEnergyCostPerKwh: +e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-user">Operator Username</label>
+                    <Input id="reg-user" autoComplete="off" required value={registerForm.operatorUsername} onChange={(e) => setRegisterForm({ ...registerForm, operatorUsername: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reg-pass">Operator Password</label>
+                    <Input id="reg-pass" type="password" autoComplete="new-password" required value={registerForm.operatorPassword} onChange={(e) => setRegisterForm({ ...registerForm, operatorPassword: e.target.value })} />
+                  </div>
+                </div>
+                <Button type="submit" className="justify-self-start">Register Plant &amp; Operator</Button>
+              </form>
+            </>
+          )}
 
-                  {p.active && (
-                    <div className="space-y-2">
-                      {suspended.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {suspended.map((d) => (
-                            <Badge key={d} variant="secondary" className="text-xs gap-1">
-                              {d}
-                              <button type="button" onClick={() => handleUnsuspendDate(p.id, d)} className="cursor-pointer">
-                                <X className="size-3" />
-                              </button>
-                            </Badge>
-                          ))}
-                          <Button type="button" size="sm" variant="ghost" onClick={() => handleClearSuspensions(p.id)}>
-                            Clear all
-                          </Button>
-                        </div>
-                      )}
+          {tab === 'assign' && (
+            <>
+              <PanelHead title="Assign Operator to Existing Plant" hint="Create an additional operator login for a plant" />
+              <form onSubmit={handleAssign} className="grid gap-5 px-6 pb-6">
+                <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
+                  <div className="field">
+                    <label htmlFor="asg-plant">Plant</label>
+                    <Select value={assignForm.plantId} onValueChange={(v) => setAssignForm({ ...assignForm, plantId: v ?? '' })}>
+                      <SelectTrigger id="asg-plant"><SelectValue>{(v: string) => plants.find((p) => p.id === v)?.name ?? 'Select plant'}</SelectValue></SelectTrigger>
+                      <SelectContent>
+                        {plants.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="asg-user">Username</label>
+                    <Input id="asg-user" autoComplete="off" required value={assignForm.username} onChange={(e) => setAssignForm({ ...assignForm, username: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="asg-pass">Password</label>
+                    <Input id="asg-pass" type="password" autoComplete="new-password" required value={assignForm.password} onChange={(e) => setAssignForm({ ...assignForm, password: e.target.value })} />
+                  </div>
+                </div>
+                <Button type="submit" className="justify-self-start">Create Operator Login</Button>
+              </form>
+            </>
+          )}
 
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {staged.map((d) => (
-                          <Badge key={d} variant="outline" className="text-xs gap-1">
-                            {d}
-                            <button type="button" onClick={() => handleRemoveStagedDate(p.id, d)} className="cursor-pointer">
-                              <X className="size-3" />
-                            </button>
+          {tab === 'plants' && (
+            <>
+              <PanelHead
+                title="Manage Plants"
+                hint="Disable a plant indefinitely, or suspend it on one or more specific dates. Disabled or suspended plants cannot submit bids for the affected date(s)."
+              />
+              <ul className="seam">
+                {allPlants.map((p) => {
+                  const s = plantStatusLabel(p);
+                  const suspended = upcomingSuspendedDates(p);
+                  const staged = stagedDates[p.id] ?? [];
+                  return (
+                    <li key={p.id} className="grid items-center gap-x-6 gap-y-3 border-b px-6 py-3 last:border-b-0 lg:grid-cols-[220px_minmax(0,1fr)_auto_96px]">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link to={`/nso/plants/${p.id}`} className="link font-medium">{p.name}</Link>
+                        <Badge variant={s.variant}>{s.text}</Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {p.active && suspended.map((d) => (
+                          <Badge key={d} variant="secondary">
+                            <span className="m">{d}</span>
+                            <button type="button" aria-label={`Lift suspension on ${d} for ${p.name}`} onClick={() => handleUnsuspendDate(p.id, d)} className="chip-x"><X className="size-3.5" aria-hidden /></button>
+                          </Badge>
+                        ))}
+                        {p.active && suspended.length > 0 && (
+                          <Button type="button" size="sm" variant="ghost" onClick={() => handleClearSuspensions(p.id)}>Clear all</Button>
+                        )}
+                        {p.active && staged.map((d) => (
+                          <Badge key={d} variant="outline">
+                            <span className="m">{d}</span>
+                            <button type="button" aria-label={`Remove ${d} from the dates to suspend`} onClick={() => handleRemoveStagedDate(p.id, d)} className="chip-x"><X className="size-3.5" aria-hidden /></button>
                           </Badge>
                         ))}
                       </div>
-
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="date"
-                          className="h-7 w-40 text-xs"
-                          value={datePicker[p.id] ?? ''}
-                          onChange={(e) => setDatePicker({ ...datePicker, [p.id]: e.target.value })}
-                        />
-                        <Button type="button" size="sm" variant="outline" onClick={() => handleAddStagedDate(p.id)}>
-                          Add Date
-                        </Button>
-                        <Button type="button" size="sm" disabled={staged.length === 0} onClick={() => handleSuspend(p.id)}>
-                          Suspend {staged.length > 0 ? `(${staged.length})` : ''}
-                        </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {p.active && (
+                          <>
+                            <Input type="date" aria-label={`Date to suspend ${p.name}`} className="h-8 w-40" value={datePicker[p.id] ?? ''} onChange={(e) => setDatePicker({ ...datePicker, [p.id]: e.target.value })} />
+                            <Button type="button" size="sm" variant="outline" onClick={() => handleAddStagedDate(p.id)}>Add Date</Button>
+                            <Button type="button" size="sm" variant="outline" disabled={staged.length === 0} onClick={() => handleSuspend(p.id)}>
+                              Suspend {staged.length > 0 ? `(${staged.length})` : ''}
+                            </Button>
+                          </>
+                        )}
                       </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
+                      {p.active ? (
+                        <Button type="button" size="sm" variant="destructive" className="justify-self-start lg:justify-self-end" onClick={() => handleDisable(p.id)}>Disable</Button>
+                      ) : (
+                        <Button type="button" size="sm" variant="outline" className="justify-self-start lg:justify-self-end" onClick={() => handleEnable(p.id)}>Enable</Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">All Users ({users.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Username</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Plant</TableHead>
-                <TableHead>Created</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+      <section className="panel">
+        <PanelHead title={`All Users (${users.length})`} />
+        <div className="overflow-x-auto">
+          <table className="ledger pin">
+            <thead><tr><th>Username</th><th>Role</th><th>Plant</th><th className="n">Created</th></tr></thead>
+            <tbody>
               {users.map(u => (
-                <TableRow key={u.id}>
-                  <TableCell className="font-medium">{u.username}</TableCell>
-                  <TableCell>
-                    <Badge variant={u.role === 'NSO_ADMIN' ? 'default' : 'secondary'} className="text-xs">
-                      {u.role === 'NSO_ADMIN' ? 'NSO Admin' : 'Plant Operator'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {u.plantId ? (
-                      <Link to={`/nso/plants/${u.plantId}`} className="hover:text-foreground hover:underline">
-                        {u.plantName}
-                      </Link>
-                    ) : '—'}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">{new Date(u.createdAt).toLocaleDateString()}</TableCell>
-                </TableRow>
+                <tr key={u.id}>
+                  <td className="font-medium">{u.username}</td>
+                  <td>{u.role === 'NSO_ADMIN' ? 'NSO Admin' : 'Plant Operator'}</td>
+                  <td>{u.plantId ? <Link to={`/nso/plants/${u.plantId}`} className="link">{u.plantName}</Link> : NONE}</td>
+                  <td className="n">{new Date(u.createdAt).toLocaleDateString()}</td>
+                </tr>
               ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }

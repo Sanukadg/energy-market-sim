@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { format, addDays } from 'date-fns';
 import { scheduleApi } from '../services/api';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { Notice, PageHead } from '@/components/console';
+import MarketDay, { HourInputs } from '@/components/MarketDay';
+import { demandHours } from '@/lib/market';
+import { label } from '@/lib/format';
 
 const DEFAULT_DEMAND = [1350,1450,1400,1700,1800,1900,1650,1300,1200,1100,1300,1200,1250,1500,1700,1900,2150,2100,2300,2600,2400,2100,1700,0];
 
@@ -48,7 +48,7 @@ export default function PublishSchedulePage() {
         publish,
       });
       if (publish) {
-        setStatus({ ok: true, msg: 'Schedule published — bidding window is now open' });
+        setStatus({ ok: true, msg: 'Schedule published, bidding window is now open' });
         navigate(`/nso/bids/${scheduleDate}`);
       } else {
         setStatus({ ok: true, msg: 'Saved as draft' });
@@ -58,7 +58,7 @@ export default function PublishSchedulePage() {
       if (publish && (apiStatus === 400 || apiStatus === 409)) {
         try {
           await scheduleApi.publish(scheduleDate, marketType);
-          setStatus({ ok: true, msg: 'Schedule published — bidding window is now open' });
+          setStatus({ ok: true, msg: 'Schedule published, bidding window is now open' });
           navigate(`/nso/bids/${scheduleDate}`);
           return;
         } catch (e2: unknown) {
@@ -77,94 +77,48 @@ export default function PublishSchedulePage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Publish Schedule</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Set the 24-hour demand profile, then publish to open a 30-minute bid window.
-        </p>
-      </div>
+    <>
+      <PageHead
+        title="Publish Schedule"
+        actions={
+          <>
+            <Button variant="outline" disabled={loading} onClick={() => parseAndSubmit(false)}>{loading ? 'Saving…' : 'Save Draft'}</Button>
+            <Button disabled={loading} onClick={() => parseAndSubmit(true)}>{loading ? 'Publishing…' : 'Publish & Open Bidding'}</Button>
+          </>
+        }
+      >
+        <p>Set the 24-hour demand profile, then publish to open a 30-minute bid window.</p>
+      </PageHead>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Schedule Details</CardTitle>
-          <CardDescription>Date, committed capacity, and market type</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="sched-date">Schedule Date</Label>
-              <Input
-                id="sched-date"
-                type="date"
-                value={scheduleDate}
-                onChange={(e) => setScheduleDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="committed-cap">Committed Capacity (MW)</Label>
-              <Input
-                id="committed-cap"
-                inputMode="decimal"
-                value={committedCapacity}
-                onChange={(e) => setCommittedCapacity(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Market Type</Label>
-              <Select value={marketType} onValueChange={(v) => setMarketType((v ?? 'ENERGY') as 'ENERGY' | 'ANCILLARY')}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ENERGY">Energy</SelectItem>
-                  <SelectItem value="ANCILLARY">Ancillary</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+      {status && <Notice ok={status.ok}>{status.msg}</Notice>}
+
+      <section className="panel">
+        <div className="grid gap-4 px-6 py-5 sm:grid-cols-3">
+          <div className="field">
+            <label htmlFor="sched-date">Schedule Date</label>
+            <Input id="sched-date" type="date" value={scheduleDate} onChange={(e) => setScheduleDate(e.target.value)} />
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Hourly Demand (MW)</CardTitle>
-          <CardDescription>24 periods — one value per hour</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
-            {hourlyDemand.map((d, i) => (
-              <div key={i}>
-                <p className="text-xs text-muted-foreground text-center mb-1">P{i + 1}</p>
-                <Input
-                  inputMode="decimal"
-                  className="text-center h-8 text-sm px-1"
-                  value={d}
-                  onChange={(e) => updateDemand(i, e.target.value)}
-                />
-              </div>
-            ))}
+          <div className="field">
+            <label htmlFor="committed-cap">Committed Capacity (MW)</label>
+            <Input id="committed-cap" inputMode="decimal" value={committedCapacity} onChange={(e) => setCommittedCapacity(e.target.value)} />
           </div>
-        </CardContent>
-      </Card>
-
-      {status && (
-        <Alert className={status.ok ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}>
-          {status.ok
-            ? <CheckCircle2 className="size-4 text-green-600" />
-            : <AlertCircle className="size-4 text-red-600" />}
-          <AlertDescription className={status.ok ? 'text-green-800' : 'text-red-800'}>
-            {status.msg}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <div className="flex gap-3">
-        <Button variant="outline" disabled={loading} onClick={() => parseAndSubmit(false)}>
-          {loading ? 'Saving...' : 'Save Draft'}
-        </Button>
-        <Button disabled={loading} onClick={() => parseAndSubmit(true)}>
-          {loading ? 'Publishing...' : 'Publish & Open Bidding'}
-        </Button>
-      </div>
-    </div>
+          <div className="field">
+            <label htmlFor="market-type">Market Type</label>
+            <Select value={marketType} onValueChange={(v) => setMarketType((v ?? 'ENERGY') as 'ENERGY' | 'ANCILLARY')}>
+              <SelectTrigger id="market-type"><SelectValue>{(v: string) => label(v)}</SelectValue></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ENERGY">Energy</SelectItem>
+                <SelectItem value="ANCILLARY">Ancillary</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <MarketDay hours={demandHours(hourlyDemand, committedCapacity)} />
+        <div className="border-t-0!">
+          <h2 className="max-w-none px-6 pb-3 text-base!">Hourly Demand (MW), one value per hour</h2>
+          <HourInputs idPrefix="demand" values={hourlyDemand} onChange={updateDemand} />
+        </div>
+      </section>
+    </>
   );
 }

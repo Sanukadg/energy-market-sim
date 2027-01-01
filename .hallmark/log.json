@@ -1,0 +1,17 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "console",
+  "axes": "dark/grotesk-sans/chromatic-amber",
+  "nav": "top bar",
+  "signature": "the market day",
+  "waived": [
+   "80"
+  ],
+  "prompt": "redesign frontend",
+  "date": "2027-01-01"
+ }
+]

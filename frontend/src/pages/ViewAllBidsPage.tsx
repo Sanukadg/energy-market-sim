@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { Basket } from '@lucasmarkes/hairline/react';
 import { bidApi, scheduleApi } from '../services/api';
 import type { BidSubmission, Schedule } from '../types';
+import { Badge } from '@/components/ui/badge';
+import { Empty, Loading, PageHead, PanelHead } from '@/components/console';
+import MarketDay from '@/components/MarketDay';
+import { offeredMW, scheduleHours } from '@/lib/market';
+import { fmt, label, NONE } from '@/lib/format';
 
 export default function ViewAllBidsPage() {
   const { date } = useParams<{ date: string }>();
@@ -18,69 +24,69 @@ export default function ViewAllBidsPage() {
     ]).finally(() => setLoading(false));
   }, [date]);
 
-  if (loading) return <p>Loading bids...</p>;
+
+  if (loading) return <Loading label="Loading bids" />;
+
+  const offered = offeredMW(bids);
+  const slots = new Map(schedule?.hourlySlots.map((s) => [s.period, s]));
+  const byPlant = bids.map((b) => new Map(b.hourlyBids.map((h) => [h.period, h])));
+  const periods = Array.from(new Set([...slots.keys(), ...byPlant.flatMap((m) => [...m.keys()])])).sort((a, b) => a - b);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">All Bids — {date}</h1>
+    <>
+      <PageHead title={<>All Bids, <span className="m">{date}</span></>}>
+        <p>{bids.length === 0 ? 'No bids submitted yet.' : `${bids.length} plant${bids.length > 1 ? 's' : ''} bidding`}</p>
+      </PageHead>
 
-      <div className="card">
-        <h2 className="font-semibold">
-          Published Bid Sheet
-          {schedule && <span className="text-sm text-slate-500"> ({schedule.status})</span>}
-        </h2>
-        {!schedule ? (
-          <p className="text-slate-500 text-sm mt-2">No schedule published for this date.</p>
-        ) : (
-          <div className="overflow-x-auto mt-2">
-            <table className="table text-xs">
+      {schedule && (
+        <section className="panel">
+          <MarketDay hours={scheduleHours(schedule.hourlySlots).map((h) => ({ ...h, offered: bids.length ? offered.get(h.period) ?? 0 : undefined }))} />
+        </section>
+      )}
+
+      {periods.length === 0 ? (
+        <section className="panel">
+          <Empty figure={<Basket label="An empty basket" />} title="Nothing for this day">
+            <p>No schedule published for this date. No bids submitted yet.</p>
+          </Empty>
+        </section>
+      ) : (
+        <section className="panel">
+          <PanelHead title="Published Bid Sheet" hint={schedule ? 'Each plant column gives MW offered at its rate in Rs/kWh, or the reason it is not bidding.' : 'No schedule published for this date.'}>
+            {schedule && <Badge variant="secondary">{label(schedule.status)}</Badge>}
+          </PanelHead>
+          <div className="overflow-x-auto">
+            <table className="ledger pin">
               <thead>
                 <tr>
-                  <th>Period</th><th>Total Demand (MW)</th><th>Committed Capacity (MW)</th><th>Market Capacity (MW)</th>
+                  <th>Period</th><th className="n">Total Demand (MW)</th><th className="n">Committed Capacity (MW)</th><th className="n">Market Capacity (MW)</th>
+                  {bids.map((b) => (
+                    <th key={b.id} className="n"><span className="text-ink">{b.plantName}</span> ({label(b.status)})</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {schedule.hourlySlots.map((slot) => (
-                  <tr key={slot.period}>
-                    <td>{slot.period}</td>
-                    <td>{slot.totalDemandMW}</td>
-                    <td>{slot.committedCapacityMW}</td>
-                    <td>{slot.marketCapacityMW}</td>
+                {periods.map((p) => (
+                  <tr key={p}>
+                    <td className="m">{p}</td>
+                    <td className="n">{fmt(slots.get(p)?.totalDemandMW)}</td>
+                    <td className="n">{fmt(slots.get(p)?.committedCapacityMW)}</td>
+                    <td className="n">{fmt(slots.get(p)?.marketCapacityMW)}</td>
+                    {bids.map((b, i) => {
+                      const h = byPlant[i].get(p);
+                      return (
+                        <td key={b.id} className={h?.isBidding ? 'n text-signal' : 'text-right text-dim'}>
+                          {h?.isBidding ? `${h.bidCapacityMW ?? NONE} @ ${h.bidRatePerKwh ?? NONE}` : h?.reasonCode ? label(h.reasonCode) : 'Not bidding'}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </div>
-
-      {bids.length === 0 ? (
-        <p className="text-slate-500">No bids submitted yet.</p>
-      ) : (
-        bids.map((bid) => (
-          <div key={bid.id} className="card">
-            <h2 className="font-semibold">{bid.plantName} <span className="text-sm text-slate-500">({bid.status})</span></h2>
-            <div className="overflow-x-auto mt-2">
-              <table className="table text-xs">
-                <thead>
-                  <tr><th>Period</th><th>Bidding</th><th>Capacity</th><th>Rate</th><th>Reason</th></tr>
-                </thead>
-                <tbody>
-                  {bid.hourlyBids.map((hb) => (
-                    <tr key={hb.period}>
-                      <td>{hb.period}</td>
-                      <td>{hb.isBidding ? 'Yes' : 'No'}</td>
-                      <td>{hb.bidCapacityMW ?? '-'}</td>
-                      <td>{hb.bidRatePerKwh ?? '-'}</td>
-                      <td>{hb.reasonCode ?? '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))
+        </section>
       )}
-    </div>
+    </>
   );
 }

@@ -3,14 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { format, subDays } from 'date-fns';
 import { plantApi, reportApi } from '../services/api';
 import type { BidParticipationReport, Plant } from '../types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react';
+import { Loading, Notice, PageHead, PanelHead } from '@/components/console';
+import { label, NONE } from '@/lib/format';
 
 const ALL_HOURS = Array.from({ length: 24 }, (_, i) => i + 1);
 
@@ -19,7 +16,7 @@ function today() {
 }
 
 function pct(n: number, of: number) {
-  return of > 0 ? `${Math.round((n / of) * 100)}%` : '—';
+  return of > 0 ? `${Math.round((n / of) * 100)}%` : NONE;
 }
 
 function plantStatus(plant: Plant): { text: string; variant: 'default' | 'secondary' | 'destructive' } {
@@ -107,190 +104,136 @@ export default function PlantDetailPage() {
     }
   };
 
-  if (!plant) return <p className="text-muted-foreground text-sm">Loading...</p>;
+  if (!plant) return <Loading />;
 
   const s = plantStatus(plant);
   const minRate = plant.minBidPercent != null ? (plant.avgEnergyCostPerKwh * (1 + plant.minBidPercent / 100)).toFixed(4) : null;
   const maxRate = plant.maxBidPercent != null ? (plant.avgEnergyCostPerKwh * (1 + plant.maxBidPercent / 100)).toFixed(4) : null;
 
+  const suspended = plant.suspendedDates.filter((d) => d >= today()).sort();
+
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <Link to="/nso/users" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-          <ArrowLeft className="size-3.5" /> Back to Plants &amp; Users
-        </Link>
-        <div className="flex items-center gap-2 mt-2">
-          <h1 className="text-2xl font-bold tracking-tight">{plant.name}</h1>
-          <Badge variant={s.variant} className="text-xs">{s.text}</Badge>
-        </div>
+    <>
+      <div className="grid gap-3">
+        <Link to="/nso/users" className="link justify-self-start text-sm text-dim">Back to Plants &amp; Users</Link>
+        <PageHead title={plant.name} actions={<Badge variant={s.variant}>{s.text}</Badge>} />
       </div>
 
-      {status && (
-        <Alert className={status.ok ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}>
-          {status.ok ? <CheckCircle2 className="size-4 text-green-600" /> : <AlertCircle className="size-4 text-red-600" />}
-          <AlertDescription className={status.ok ? 'text-green-800' : 'text-red-800'}>{status.msg}</AlertDescription>
-        </Alert>
-      )}
+      {status && <Notice ok={status.ok}>{status.msg}</Notice>}
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Plant Info</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm space-y-1 text-muted-foreground">
-          <p>Fuel: <span className="text-foreground font-medium">{plant.fuelType}</span></p>
-          <p>Total capacity: <span className="text-foreground font-medium">{plant.totalCapacityMW} MW</span></p>
-          <p>Committed (PPA): <span className="text-foreground font-medium">{plant.committedCapacityMW} MW</span></p>
-          <p>Market capacity: <span className="text-foreground font-medium">{plant.nonCommittedCapacityMW} MW</span></p>
-          <p>Generation capacity cost: <span className="text-foreground font-medium">Rs {plant.generationCapacityCostPerDay}/day</span></p>
-          <p>Avg energy cost: <span className="text-foreground font-medium">{plant.avgEnergyCostPerKwh} Rs/kWh</span></p>
-          <p>Reference bid rate: <span className="text-foreground font-medium">{plant.avgBidRatePerKwh ?? 'not set'}</span></p>
-          <p>Registered: <span className="text-foreground font-medium">{new Date(plant.createdAt).toLocaleDateString()}</span></p>
-          {plant.suspendedDates.filter((d) => d >= today()).length > 0 && (
-            <p>Suspended on: <span className="text-foreground font-medium">
-              {plant.suspendedDates.filter((d) => d >= today()).sort().join(', ')}
-            </span></p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Bid Rate Boundaries</CardTitle>
-          <CardDescription>Limit how far a plant's bid rate may deviate from its average energy cost ({plant.avgEnergyCostPerKwh} Rs/kWh)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSaveConstraints} className="space-y-4">
+      <div className="panel split split-7-5">
+        <section>
+          <PanelHead
+            title="Bid Rate Boundaries"
+            hint={<>Limit how far a plant's bid rate may deviate from its average energy cost ({plant.avgEnergyCostPerKwh} Rs/kWh)</>}
+          />
+          <form onSubmit={handleSaveConstraints} className="seam grid gap-5 px-6 py-6">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="min-pct">Minimum (%)</Label>
-                <Input
-                  id="min-pct"
-                  type="number"
-                  step="0.01"
-                  placeholder="e.g. -20"
-                  value={minBidPercent}
-                  onChange={(e) => setMinBidPercent(e.target.value)}
-                />
-                {minRate && <p className="text-xs text-muted-foreground">≈ {minRate} Rs/kWh</p>}
+              <div className="field">
+                <label htmlFor="min-pct">Minimum (%)</label>
+                <Input id="min-pct" type="number" step="0.01" placeholder="e.g. -20" value={minBidPercent} onChange={(e) => setMinBidPercent(e.target.value)} />
+                {minRate && <p className="hint">≈ <span className="m">{minRate}</span> Rs/kWh</p>}
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="max-pct">Maximum (%)</Label>
-                <Input
-                  id="max-pct"
-                  type="number"
-                  step="0.01"
-                  placeholder="e.g. 50"
-                  value={maxBidPercent}
-                  onChange={(e) => setMaxBidPercent(e.target.value)}
-                />
-                {maxRate && <p className="text-xs text-muted-foreground">≈ {maxRate} Rs/kWh</p>}
+              <div className="field">
+                <label htmlFor="max-pct">Maximum (%)</label>
+                <Input id="max-pct" type="number" step="0.01" placeholder="e.g. 50" value={maxBidPercent} onChange={(e) => setMaxBidPercent(e.target.value)} />
+                {maxRate && <p className="hint">≈ <span className="m">{maxRate}</span> Rs/kWh</p>}
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">Leave a field blank for no limit on that side.</p>
+            <p className="hint">Leave a field blank for no limit on that side.</p>
 
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={allHours}
-                  onChange={(e) => setAllHours(e.target.checked)}
-                />
-                Permitted to bid on all 24 hours
-              </Label>
+            <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+              <input type="checkbox" className="check" checked={allHours} onChange={(e) => setAllHours(e.target.checked)} />
+              Permitted to bid on all 24 hours
+            </label>
 
-              {!allHours && (
-                <div className="grid grid-cols-6 gap-1.5 pt-1">
-                  {ALL_HOURS.map((h) => (
-                    <label
-                      key={h}
-                      className={`flex items-center justify-center gap-1 text-xs rounded-md border px-2 py-1 cursor-pointer ${selectedHours.includes(h) ? 'bg-primary text-primary-foreground border-primary' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={selectedHours.includes(h)}
-                        onChange={() => toggleHour(h)}
-                      />
-                      {h}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+            {!allHours && (
+              <fieldset className="grid grid-cols-6 gap-1 sm:grid-cols-12">
+                <legend className="mb-2 text-sm text-dim">Permitted hours</legend>
+                {ALL_HOURS.map((h) => (
+                  <label
+                    key={h}
+                    className={`m flex h-9 cursor-pointer items-center justify-center rounded-sm border text-sm has-focus-visible:outline-2 has-focus-visible:outline-signal ${selectedHours.includes(h) ? 'border-signal bg-signal-soft text-signal' : 'text-dim hover:text-ink'}`}
+                  >
+                    <input type="checkbox" className="sr-only" checked={selectedHours.includes(h)} onChange={() => toggleHour(h)} />
+                    {h}
+                  </label>
+                ))}
+              </fieldset>
+            )}
 
-            <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Bid Constraints'}</Button>
+            <Button type="submit" disabled={saving} className="justify-self-start">{saving ? 'Saving…' : 'Save Bid Constraints'}</Button>
           </form>
-        </CardContent>
-      </Card>
+        </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Bid Participation Report</CardTitle>
-          <CardDescription>
-            Hours bid on and hours selected (cleared), out of the plant's currently permitted hours ({plant.allowedBidHours.length === 0 ? 'all 24' : plant.allowedBidHours.length} per day)
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="report-from">From</Label>
-              <Input id="report-from" type="date" className="h-8" value={reportFrom} onChange={(e) => setReportFrom(e.target.value)} />
+        <section>
+          <PanelHead title="Plant Info" />
+          <dl className="specs seam">
+            <div><dt>Fuel</dt><dd>{label(plant.fuelType)}</dd></div>
+            <div><dt>Total capacity</dt><dd className="m">{plant.totalCapacityMW} MW</dd></div>
+            <div><dt>Committed (PPA)</dt><dd className="m">{plant.committedCapacityMW} MW</dd></div>
+            <div><dt>Market capacity</dt><dd className="m">{plant.nonCommittedCapacityMW} MW</dd></div>
+            <div><dt>Generation capacity cost</dt><dd className="m">Rs {plant.generationCapacityCostPerDay}/day</dd></div>
+            <div><dt>Avg energy cost</dt><dd className="m">{plant.avgEnergyCostPerKwh} Rs/kWh</dd></div>
+            <div><dt>Reference bid rate</dt><dd className="m">{plant.avgBidRatePerKwh ?? 'not set'}</dd></div>
+            <div><dt>Registered</dt><dd className="m">{new Date(plant.createdAt).toLocaleDateString()}</dd></div>
+            {suspended.length > 0 && <div><dt>Suspended on</dt><dd className="m">{suspended.join(', ')}</dd></div>}
+          </dl>
+        </section>
+      </div>
+
+      <section className="panel">
+        <PanelHead
+          title="Bid Participation Report"
+          hint={<>Hours bid on and hours selected (cleared), out of the plant's currently permitted hours ({plant.allowedBidHours.length === 0 ? 'all 24' : plant.allowedBidHours.length} per day)</>}
+        >
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="field">
+              <label htmlFor="report-from">From</label>
+              <Input id="report-from" type="date" className="w-40" value={reportFrom} onChange={(e) => setReportFrom(e.target.value)} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="report-to">To</Label>
-              <Input id="report-to" type="date" className="h-8" value={reportTo} onChange={(e) => setReportTo(e.target.value)} />
+            <div className="field">
+              <label htmlFor="report-to">To</label>
+              <Input id="report-to" type="date" className="w-40" value={reportTo} onChange={(e) => setReportTo(e.target.value)} />
             </div>
-            <Button type="button" size="sm" onClick={loadReport} disabled={reportLoading}>
-              {reportLoading ? 'Loading...' : 'Run Report'}
-            </Button>
+            <Button type="button" variant="outline" onClick={loadReport} disabled={reportLoading}>{reportLoading ? 'Loading…' : 'Run Report'}</Button>
           </div>
+        </PanelHead>
 
-          {reportError && (
-            <Alert className="border-red-300 bg-red-50">
-              <AlertCircle className="size-4 text-red-600" />
-              <AlertDescription className="text-red-800">{reportError}</AlertDescription>
-            </Alert>
-          )}
+        {reportError && <div className="px-6 py-4"><Notice ok={false}>{reportError}</Notice></div>}
 
-          {report && (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="text-right">Permitted Hours</TableHead>
-                    <TableHead className="text-right">Bid On</TableHead>
-                    <TableHead className="text-right">Bid %</TableHead>
-                    <TableHead className="text-right">Selected</TableHead>
-                    <TableHead className="text-right">Selected %</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {report.rows.map((r) => (
-                    <TableRow key={r.date}>
-                      <TableCell className="font-medium">{r.date}</TableCell>
-                      <TableCell className="text-right">{r.permittedHours}</TableCell>
-                      <TableCell className="text-right">{r.biddedHours}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{pct(r.biddedHours, r.permittedHours)}</TableCell>
-                      <TableCell className="text-right">{r.selectedHours}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{pct(r.selectedHours, r.permittedHours)}</TableCell>
-                    </TableRow>
-                  ))}
-                  <TableRow className="font-semibold">
-                    <TableCell>Total</TableCell>
-                    <TableCell className="text-right">{report.totals.permittedHours}</TableCell>
-                    <TableCell className="text-right">{report.totals.biddedHours}</TableCell>
-                    <TableCell className="text-right text-muted-foreground">{pct(report.totals.biddedHours, report.totals.permittedHours)}</TableCell>
-                    <TableCell className="text-right">{report.totals.selectedHours}</TableCell>
-                    <TableCell className="text-right text-muted-foreground">{pct(report.totals.selectedHours, report.totals.permittedHours)}</TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+        {report && (
+          <div className="overflow-x-auto">
+            <table className="ledger pin">
+              <thead>
+                <tr><th>Date</th><th className="n">Permitted Hours</th><th className="n">Bid On</th><th className="n">Bid %</th><th className="n">Selected</th><th className="n">Selected %</th></tr>
+              </thead>
+              <tbody>
+                {report.rows.map((r) => (
+                  <tr key={r.date}>
+                    <td className="m">{r.date}</td>
+                    <td className="n">{r.permittedHours}</td>
+                    <td className="n">{r.biddedHours}</td>
+                    <td className="n text-dim">{pct(r.biddedHours, r.permittedHours)}</td>
+                    <td className="n">{r.selectedHours}</td>
+                    <td className="n text-dim">{pct(r.selectedHours, r.permittedHours)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td className="n">{report.totals.permittedHours}</td>
+                  <td className="n">{report.totals.biddedHours}</td>
+                  <td className="n">{pct(report.totals.biddedHours, report.totals.permittedHours)}</td>
+                  <td className="n">{report.totals.selectedHours}</td>
+                  <td className="n">{pct(report.totals.selectedHours, report.totals.permittedHours)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
   );
 }

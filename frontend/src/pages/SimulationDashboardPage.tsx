@@ -3,11 +3,18 @@ import { format } from 'date-fns';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Basket } from '@lucasmarkes/hairline/react';
 import api from '../services/api';
 import type { BidStrategyType, FuelType, SimulationDefaults, SimulationPlantConfig, SimulationRun } from '../types';
+import { Empty, Notice, PageHead, PanelHead, Reading } from '@/components/console';
+import MarketDay, { HourInputs } from '@/components/MarketDay';
+import { demandHours } from '@/lib/market';
+import { AXIS, GRID, TOOLTIP } from '@/components/chart';
+import { fmt, label, NONE } from '@/lib/format';
 
 const STRATEGIES: { value: BidStrategyType; label: string; desc: string }[] = [
-  { value: 'MARGINAL_COST', label: 'Marginal Cost', desc: 'Bid at energy cost — competitive baseline' },
+  { value: 'MARGINAL_COST', label: 'Marginal Cost', desc: 'Bid at energy cost, the competitive baseline' },
   { value: 'MARKUP', label: 'Cost + 15% Markup', desc: 'Coal/LNG typical behaviour' },
   { value: 'HISTORICAL', label: 'Historical Rate', desc: 'Use rolling average bid rate' },
   { value: 'STRATEGIC', label: 'Strategic (10% shade)', desc: 'Bid below historical to win dispatch' },
@@ -30,7 +37,7 @@ export default function SimulationDashboardPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const [name, setName] = useState('Baseline — All Marginal Cost');
+  const [name, setName] = useState('Baseline, All Marginal Cost');
   const [days, setDays] = useState(30);
   const [startDate, setStartDate] = useState('2026-01-01');
   const [strategy, setStrategy] = useState<BidStrategyType>('MARGINAL_COST');
@@ -137,250 +144,232 @@ export default function SimulationDashboardPage() {
   const run = selected;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">Market Simulation Lab</h1>
-        <p className="text-slate-600 mt-1">
-          Configure the plant fleet and demand profile, then run multi-day competition simulations.
-        </p>
-      </div>
+    <>
+      <PageHead title="Market Simulation Lab">
+        <p>Configure the plant fleet and demand profile, then run multi-day competition simulations.</p>
+      </PageHead>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="card lg:col-span-1 space-y-4">
-          <h2 className="font-semibold text-lg">New Scenario</h2>
-          <div>
-            <label className="block text-sm mb-1">Scenario name</label>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div>
-            <label className="block text-sm mb-1">Start date</label>
-            <input type="date" className="input" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          </div>
-          <div>
-            <label className="block text-sm mb-1">Days to simulate</label>
-            <input type="number" min={1} max={365} className="input" value={days} onChange={(e) => setDays(+e.target.value)} />
-          </div>
-          <div>
-            <label className="block text-sm mb-1">Default bid strategy (all plants)</label>
-            <select className="input" value={strategy} onChange={(e) => setStrategy(e.target.value as BidStrategyType)}>
-              {STRATEGIES.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex gap-2">
-            <button type="button" onClick={() => loadDefaults(true)} className="btn btn-secondary text-xs flex-1">
-              Load defaults
-            </button>
-            <button type="button" onClick={restoreDefaults} className="btn btn-secondary text-xs flex-1">
-              Reset DB fleet
-            </button>
-          </div>
-
-          {error && <p className="text-red-600 text-sm">{error}</p>}
-          <button onClick={runSimulation} disabled={loading || plants.length === 0} className="btn btn-primary w-full">
-            {loading ? `Running ${days}-day simulation…` : 'Run Simulation'}
-          </button>
-        </div>
-
-        <div className="card lg:col-span-2">
-          <h2 className="font-semibold text-lg mb-3">Past Runs</h2>
-          {runs.length === 0 ? (
-            <p className="text-slate-500 text-sm">No simulations yet.</p>
-          ) : (
-            <table className="table text-sm">
-              <thead>
-                <tr><th>Name</th><th>Days</th><th>Strategy</th><th>Avg MCP</th><th>Status</th><th></th></tr>
-              </thead>
-              <tbody>
-                {runs.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.name}</td>
-                    <td>{r.days}</td>
-                    <td>{r.defaultStrategy}</td>
-                    <td>{r.summary?.avgMcpOverall?.toFixed(2) ?? '-'}</td>
-                    <td>{r.status}</td>
-                    <td className="space-x-2 whitespace-nowrap">
-                      <button onClick={() => viewRun(r.id)} className="text-blue-600 text-xs hover:underline">View</button>
-                      <button onClick={() => deleteRun(r.id)} className="text-red-600 text-xs hover:underline">Delete</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-
-      {/* Plant fleet editor */}
-      <div className="card">
-        <div
-          role="button"
-          tabIndex={0}
-          className="w-full text-left flex justify-between items-center cursor-pointer"
-          onClick={() => setShowFleet(!showFleet)}
-          onKeyDown={(e) => e.key === 'Enter' && setShowFleet(!showFleet)}
-        >
-          <h2 className="font-semibold text-lg">Plant Fleet ({plants.length} plants)</h2>
-          <span className="text-slate-400">{showFleet ? '▲' : '▼'}</span>
-        </div>
-        {showFleet && (
-          <div className="mt-4 overflow-x-auto" onClick={(e) => e.stopPropagation()}>
-            <table className="table text-xs">
-              <thead>
-                <tr>
-                  <th>Name</th><th>Fuel</th><th>Total MW</th><th>Committed MW</th>
-                  <th>Energy cost</th><th>Avg bid rate</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {plants.map((p, i) => (
-                  <tr key={i}>
-                    <td><input className="input-cell" value={p.name} onChange={(e) => updatePlant(i, 'name', e.target.value)} /></td>
-                    <td>
-                      <select className="input-cell" value={p.fuelType} onChange={(e) => updatePlant(i, 'fuelType', e.target.value)}>
-                        {FUEL_TYPES.map((f) => <option key={f} value={f}>{f}</option>)}
-                      </select>
-                    </td>
-                    <td><input type="number" className="input-cell" value={p.totalCapacityMW} onChange={(e) => updatePlant(i, 'totalCapacityMW', +e.target.value)} /></td>
-                    <td><input type="number" className="input-cell" value={p.committedCapacityMW} onChange={(e) => updatePlant(i, 'committedCapacityMW', +e.target.value)} /></td>
-                    <td><input type="number" step="0.01" className="input-cell" value={p.avgEnergyCostPerKwh} onChange={(e) => updatePlant(i, 'avgEnergyCostPerKwh', +e.target.value)} /></td>
-                    <td><input type="number" step="0.01" className="input-cell" value={p.avgBidRatePerKwh ?? ''} onChange={(e) => updatePlant(i, 'avgBidRatePerKwh', +e.target.value)} /></td>
-                    <td><button type="button" onClick={() => removePlant(i)} className="text-red-500 text-xs">Remove</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <button type="button" onClick={addPlant} className="btn btn-secondary text-xs mt-3">+ Add plant</button>
-          </div>
-        )}
-      </div>
-
-      {/* Demand profile editor */}
-      <div className="card">
-        <button
-          type="button"
-          className="w-full text-left flex justify-between items-center cursor-pointer"
-          onClick={() => setShowDemand(!showDemand)}
-        >
-          <h2 className="font-semibold text-lg">Demand Profile (24-hour)</h2>
-          <span className="text-slate-400">{showDemand ? '▲' : '▼'}</span>
-        </button>
-        {showDemand && (
-          <div
-            className="mt-4 space-y-4"
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-48">
-              <label className="block text-sm mb-1">Committed capacity (MW)</label>
-              <input
-                type="text"
-                inputMode="decimal"
-                className="input"
-                value={committedCapacity}
-                onChange={(e) => {
-                  demandDirtyRef.current = true;
-                  setCommittedCapacity(e.target.value);
-                }}
-              />
+      <div className="panel split split-4-8">
+        <section>
+          <PanelHead title="New Scenario" />
+          <div className="seam grid gap-4 px-6 py-5">
+            <div className="field">
+              <label htmlFor="sim-name">Scenario name</label>
+              <input id="sim-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-              {hourlyDemand.map((d, i) => (
-                <div key={i}>
-                  <label className="block text-xs text-slate-500 mb-1">Period {i + 1}</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    className="input"
-                    value={d}
-                    onChange={(e) => updateDemand(i, e.target.value)}
-                  />
-                </div>
-              ))}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <div className="field">
+                <label htmlFor="sim-start">Start date</label>
+                <input id="sim-start" type="date" className="input" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="sim-days">Days to simulate</label>
+                <input id="sim-days" type="number" min={1} max={365} className="input" value={days} onChange={(e) => setDays(+e.target.value)} />
+              </div>
             </div>
-            <p className="text-xs text-slate-500">
-              Market capacity per period = demand − committed capacity ({committedCapacity || 0} MW)
-            </p>
+            <div className="field">
+              <label htmlFor="sim-strategy">Default bid strategy (all plants)</label>
+              <select id="sim-strategy" className="input" aria-describedby="sim-strategy-hint" value={strategy} onChange={(e) => setStrategy(e.target.value as BidStrategyType)}>
+                {STRATEGIES.map((s) => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+              </select>
+              <p id="sim-strategy-hint" className="hint">{STRATEGIES.find((s) => s.value === strategy)?.desc}</p>
+            </div>
+            {error && <Notice ok={false}>{error}</Notice>}
+            <button type="button" onClick={runSimulation} disabled={loading || plants.length === 0} className="btn btn-primary">
+              {loading ? `Running ${days}-day simulation…` : 'Run Simulation'}
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => loadDefaults(true)} className="btn btn-sm">Load defaults</button>
+              <button type="button" onClick={restoreDefaults} className="btn btn-sm">Reset DB fleet</button>
+            </div>
           </div>
-        )}
+        </section>
+
+        <section>
+          <PanelHead title="Past Runs" />
+          <div className="seam overflow-x-auto">
+            {runs.length === 0 ? (
+              <Empty figure={<Basket label="An empty basket" />} title="No simulations yet">
+                <p>Name a scenario and run it. Each run is kept here to compare.</p>
+              </Empty>
+            ) : (
+              <table className="ledger pin">
+                <thead>
+                  <tr><th>Name</th><th className="n">Days</th><th>Strategy</th><th className="n">Avg MCP</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr>
+                </thead>
+                <tbody>
+                  {runs.map((r) => (
+                    <tr key={r.id}>
+                      <td className={`max-w-64 truncate font-medium ${run?.id === r.id ? 'text-signal' : ''}`} title={r.name}>{r.name}</td>
+                      <td className="n">{r.days}</td>
+                      <td>{label(r.defaultStrategy)}</td>
+                      <td className="n">{r.summary?.avgMcpOverall?.toFixed(2) ?? NONE}</td>
+                      <td>{label(r.status)}</td>
+                      <td className="text-right">
+                        <button type="button" aria-label={`View ${r.name}`} onClick={() => viewRun(r.id)} className="btn btn-sm btn-ghost">View</button>
+                        <button type="button" aria-label={`Delete ${r.name}`} onClick={() => deleteRun(r.id)} className="btn btn-sm btn-ghost btn-danger">Delete</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
       </div>
 
       {run && (
-        <div className="space-y-6">
-          <div className="card">
-            <h2 className="font-semibold text-lg">{run.name} — Summary</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-              <div><p className="text-xs text-slate-500">Avg MCP (Rs/kWh)</p><p className="text-xl font-bold">{run.summary?.avgMcpOverall?.toFixed(2)}</p></div>
-              <div><p className="text-xs text-slate-500">Avg Daily System Cost (Rs)</p><p className="text-xl font-bold">{(run.summary?.avgDailySystemCost ?? 0).toLocaleString()}</p></div>
-              <div><p className="text-xs text-slate-500">Total Dispatched (MWh)</p><p className="text-xl font-bold">{run.summary?.totalDispatchedMwh?.toLocaleString()}</p></div>
-              <div><p className="text-xs text-slate-500">Top Performer (Profit2)</p><p className="text-xl font-bold">{run.summary?.topPerformerByProfit}</p></div>
-            </div>
+        <>
+          <section className="panel">
+            <PanelHead title={`${run.name}, summary`} />
+            <dl className="readings">
+              <Reading lead label="Avg MCP" unit="Rs/kWh">{run.summary?.avgMcpOverall?.toFixed(2)}</Reading>
+              <Reading label="Avg Daily System Cost" unit="Rs">{fmt(run.summary?.avgDailySystemCost ?? 0)}</Reading>
+              <Reading label="Total Dispatched" unit="MWh">{fmt(run.summary?.totalDispatchedMwh)}</Reading>
+              <Reading label="Top Performer (Profit2)">{run.summary?.topPerformerByProfit}</Reading>
+            </dl>
+          </section>
+
+          <div className="panel split split-7-5">
+            {run.dailyMetrics && run.dailyMetrics.length > 0 && (
+              <section>
+                <PanelHead title="Daily Clearing Price (MCP)" hint="Rs/kWh" />
+                <div className="h-80 px-4 pb-5">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={run.dailyMetrics} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                      <CartesianGrid {...GRID} />
+                      <XAxis dataKey="date" tickFormatter={(d) => format(new Date(d), 'MM/dd')} {...AXIS} />
+                      <YAxis {...AXIS} />
+                      <Tooltip {...TOOLTIP} />
+                      <Legend wrapperStyle={{ fontSize: 14 }} formatter={(v) => <span style={{ color: 'var(--color-ink-2)' }}>{v}</span>} />
+                      <Line type="monotone" dataKey="avgMcp" stroke="var(--color-cool)" strokeWidth={2} name="Avg MCP" dot={false} isAnimationActive={false} />
+                      <Line type="monotone" dataKey="peakPeriodMcp" stroke="var(--color-ink)" strokeWidth={2} name="Peak MCP (17 to 21h)" dot={false} isAnimationActive={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
+            )}
+            {run.plantMetrics && run.plantMetrics.length > 0 && (
+              <section>
+                <PanelHead title="Profit by Plant (Profit2)" hint="Rs" />
+                <div className="h-80 px-4 pb-5">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={run.plantMetrics} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                      <CartesianGrid {...GRID} horizontal={false} vertical />
+                      <XAxis type="number" tickFormatter={(v) => `${(Number(v) / 1e6).toFixed(0)}M`} {...AXIS} />
+                      <YAxis type="category" dataKey="plantName" width={80} interval={0} {...AXIS} />
+                      <Tooltip {...TOOLTIP} formatter={(v) => typeof v === 'number' ? v.toLocaleString() : String(v)} />
+                      <Bar dataKey="totalProfit2" fill="var(--color-cool)" maxBarSize={18} radius={[0, 2, 2, 0]} name="Profit2 (Rs)" isAnimationActive={false} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
+            )}
           </div>
 
-          {run.dailyMetrics && run.dailyMetrics.length > 0 && (
-            <div className="card h-72">
-              <h3 className="font-semibold mb-2">Daily Clearing Price (MCP)</h3>
-              <ResponsiveContainer width="100%" height="90%">
-                <LineChart data={run.dailyMetrics}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" tickFormatter={(d) => format(new Date(d), 'MM/dd')} tick={{ fontSize: 10 }} />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="avgMcp" stroke="#2563eb" name="Avg MCP" dot={false} />
-                  <Line type="monotone" dataKey="peakPeriodMcp" stroke="#dc2626" name="Peak MCP (17–21h)" dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-
           {run.plantMetrics && run.plantMetrics.length > 0 && (
-            <>
-              <div className="card h-72">
-                <h3 className="font-semibold mb-2">Profit by Plant (Profit2)</h3>
-                <ResponsiveContainer width="100%" height="90%">
-                  <BarChart data={run.plantMetrics} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" tickFormatter={(v) => `${(Number(v) / 1e6).toFixed(0)}M`} />
-                    <YAxis type="category" dataKey="plantName" width={70} tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(v) => typeof v === 'number' ? v.toLocaleString() : String(v)} />
-                    <Bar dataKey="totalProfit2" fill="#16a34a" name="Profit2 (Rs)" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="card overflow-x-auto">
-                <h3 className="font-semibold mb-3">Plant Competition Results</h3>
-                <table className="table text-sm">
+            <section className="panel">
+              <PanelHead title="Plant Competition Results" />
+              <div className="overflow-x-auto">
+                <table className="ledger pin">
                   <thead>
                     <tr>
-                      <th>Plant</th><th>Fuel</th><th>Strategy</th>
-                      <th>Accepted MWh</th><th>Market Share</th>
-                      <th>Dispatch Hrs</th><th>Profit1</th><th>Profit2</th>
+                      <th>Plant</th><th>Fuel</th><th>Strategy</th><th className="n">Accepted MWh</th><th className="n">Market Share</th>
+                      <th className="n">Dispatch Hrs</th><th className="n">Profit1</th><th className="n">Profit2</th>
                     </tr>
                   </thead>
                   <tbody>
                     {run.plantMetrics.map((p) => (
                       <tr key={p.plantId}>
-                        <td>{p.plantName}</td>
-                        <td>{p.fuelType}</td>
-                        <td>{p.strategyUsed}</td>
-                        <td>{p.totalAcceptedMwh?.toLocaleString()}</td>
-                        <td>{p.marketSharePct?.toFixed(1)}%</td>
-                        <td>{p.dispatchHours}</td>
-                        <td>{p.totalProfit1?.toLocaleString()}</td>
-                        <td>{p.totalProfit2?.toLocaleString()}</td>
+                        <td className="font-medium">{p.plantName}</td>
+                        <td>{label(p.fuelType)}</td>
+                        <td>{label(p.strategyUsed)}</td>
+                        <td className="n">{p.totalAcceptedMwh?.toLocaleString()}</td>
+                        <td className="n">{p.marketSharePct?.toFixed(1)}%</td>
+                        <td className="n">{p.dispatchHours}</td>
+                        <td className="n">{p.totalProfit1?.toLocaleString()}</td>
+                        <td className="n">{p.totalProfit2?.toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </>
+            </section>
           )}
-        </div>
+        </>
       )}
-    </div>
+
+      <section className="panel">
+        <h2>
+          <button type="button" aria-expanded={showFleet} className="flex w-full cursor-pointer items-center gap-3 px-6 py-4 text-left hover:bg-paper-3 focus-visible:-outline-offset-2" onClick={() => setShowFleet(!showFleet)}>
+            {showFleet ? <ChevronDown className="size-5 text-dim" aria-hidden /> : <ChevronRight className="size-5 text-dim" aria-hidden />}
+            Plant Fleet ({plants.length} plants)
+          </button>
+        </h2>
+        {showFleet && (
+          <>
+            <div className="overflow-x-auto">
+              <table className="ledger pin">
+                <thead>
+                  <tr><th>Name</th><th>Fuel</th><th>Total MW</th><th>Committed MW</th><th>Energy cost</th><th>Avg bid rate</th><th><span className="sr-only">Remove</span></th></tr>
+                </thead>
+                <tbody>
+                  {plants.map((p, i) => (
+                    <tr key={i}>
+                      <td><input aria-label={`Name, plant ${i + 1}`} className="input h-8 min-w-28" value={p.name} onChange={(e) => updatePlant(i, 'name', e.target.value)} /></td>
+                      <td>
+                        <select aria-label={`Fuel, ${p.name}`} className="input h-8 min-w-32" value={p.fuelType} onChange={(e) => updatePlant(i, 'fuelType', e.target.value)}>
+                          {FUEL_TYPES.map((f) => <option key={f} value={f}>{label(f)}</option>)}
+                        </select>
+                      </td>
+                      <td><input aria-label={`Total MW, ${p.name}`} type="number" className="input h-8 min-w-24" value={p.totalCapacityMW} onChange={(e) => updatePlant(i, 'totalCapacityMW', +e.target.value)} /></td>
+                      <td><input aria-label={`Committed MW, ${p.name}`} type="number" className="input h-8 min-w-24" value={p.committedCapacityMW} onChange={(e) => updatePlant(i, 'committedCapacityMW', +e.target.value)} /></td>
+                      <td><input aria-label={`Energy cost, ${p.name}`} type="number" step="0.01" className="input h-8 min-w-24" value={p.avgEnergyCostPerKwh} onChange={(e) => updatePlant(i, 'avgEnergyCostPerKwh', +e.target.value)} /></td>
+                      <td><input aria-label={`Average bid rate, ${p.name}`} type="number" step="0.01" className="input h-8 min-w-24" value={p.avgBidRatePerKwh ?? ''} onChange={(e) => updatePlant(i, 'avgBidRatePerKwh', +e.target.value)} /></td>
+                      <td className="text-right"><button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlant(i)} className="btn btn-sm btn-ghost btn-danger">Remove</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-6 py-4"><button type="button" onClick={addPlant} className="btn btn-sm">Add plant</button></div>
+          </>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>
+          <button type="button" aria-expanded={showDemand} className="flex w-full cursor-pointer items-center gap-3 px-6 py-4 text-left hover:bg-paper-3 focus-visible:-outline-offset-2" onClick={() => setShowDemand(!showDemand)}>
+            {showDemand ? <ChevronDown className="size-5 text-dim" aria-hidden /> : <ChevronRight className="size-5 text-dim" aria-hidden />}
+            Demand Profile (24-hour)
+          </button>
+        </h2>
+        {showDemand && (
+          <>
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-6 py-5">
+              <div className="field w-56">
+                <label htmlFor="sim-committed">Committed capacity (MW)</label>
+                <input
+                  id="sim-committed"
+                  type="text"
+                  inputMode="decimal"
+                  className="input"
+                  value={committedCapacity}
+                  onChange={(e) => {
+                    demandDirtyRef.current = true;
+                    setCommittedCapacity(e.target.value);
+                  }}
+                />
+              </div>
+              <p className="hint pb-2">Market capacity per period = demand − committed capacity ({committedCapacity || 0} MW)</p>
+            </div>
+            <MarketDay hours={demandHours(hourlyDemand, committedCapacity)} />
+            <div className="border-t-0!"><HourInputs idPrefix="sim-demand" values={hourlyDemand} onChange={updateDemand} /></div>
+          </>
+        )}
+      </section>
+    </>
   );
 }
